@@ -353,8 +353,8 @@ function hudText() {
   $("#sound").textContent = t(TXT.sound)[muted ? 1 : 0];
   $("#logo").textContent = t(D.UI.title);
   $("#credit").textContent = t(D.UI.credit);
-  $("#t-loading").textContent = t(TXT.loading);
-  $("#start").textContent = t(TXT.start);
+  if ($("#t-loading")) $("#t-loading").textContent = t(TXT.loading);
+  if ($("#start")) $("#start").textContent = t(TXT.start);
 }
 function setPlace(k) { const p = k && t(PLACE[k]); $("#place").innerHTML = p ? `<small>${p[1]}</small><b>${p[0]}</b>` : ""; }
 function setHint(s) { $("#hint").textContent = s || ""; }
