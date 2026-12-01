@@ -69,7 +69,7 @@ function tex(key) { if (!texCache[key]) { const x = loader.load(`img/${key}.webp
 function canvasTex(w, h, draw) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; return x; }
 
 /* ink on paper: white becomes transparent, ink stays. keep=1 keeps the painting's own colours (the gate's vermilion). */
-function inkMat(map, { opacity = 1, keep = 1, dropRed = 0, rep = 1, fog = true, lo = .70, hi = .95 } = {}) {
+function inkMat(map, { opacity = 1, keep = 1, dropRed = 0, rep = 1, fog = true, lo = .48, hi = .82 } = {}) {
   const m = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, opacity: { value: opacity }, keep: { value: keep }, dropRed: { value: dropRed }, rep: { value: rep }, lo: { value: lo }, hi: { value: hi }, tint: { value: new THREE.Color(0x1c1a16) } }]),
     vertexShader: "varying vec2 vUv;\n#include <fog_pars_vertex>\nvoid main(){ vUv=uv; vec4 mvPosition=modelViewMatrix*vec4(position,1.0); gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}",
