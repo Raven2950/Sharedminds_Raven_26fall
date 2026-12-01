@@ -53,7 +53,10 @@ const portrait = id => `img/ink/${D.CAST[id].portrait}.webp`;
 /* ---------------- renderer ---------------- */
 const canvas = $("#gl");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+let dpr = Math.min(devicePixelRatio, 1.5); renderer.setPixelRatio(dpr);
+/* if frames are slow (integrated graphics), render at a lower resolution */
+const perf = { n: 0, sum: 0 };
+function watchPerf(dt) { if (dpr <= .75 || dt <= 0) return; perf.n++; perf.sum += dt; if (perf.n >= 90) { const avg = perf.sum / perf.n; perf.n = perf.sum = 0; if (avg > 1 / 40) { dpr = Math.max(.75, dpr - .25); renderer.setPixelRatio(dpr); resize(); } } }
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
 const scene = new THREE.Scene();
@@ -137,7 +140,7 @@ function buildGrove() {
   const kinds = ["ink/bamboo-1", "ink/bamboo-2", "ink/bamboo-3"].map(k => tex(k));
   const plane = new THREE.PlaneGeometry(9, 16);
   let placed = 0, tries = 0;
-  while (placed < 90 && tries < 3000) {
+  while (placed < 64 && tries < 3000) {
     tries++;
     const x = (Math.random() - .5) * 90, z = -55 + Math.random() * 62;
     if (Math.abs(x) < 15 && z > -10) continue;
@@ -344,6 +347,7 @@ function openBoard(mode = "view") {
 }
 function closeBoard() { $("#board").hidden = true; boardMode = null; }
 $("#boardBtn").onclick = () => $("#board").hidden ? openBoard() : closeBoard();
+const boardY = y => boardMode === "truth" ? 25 + y * .73 : y;
 function canAnswer(Q, id) { return Q.options.find(o => o.unlock.includes(id)); }
 function renderBoard() {
   const b = $("#board"), asking = boardMode === "truth", Q = asking ? D.QUESTIONS[S.q] : null;
@@ -354,11 +358,12 @@ function renderBoard() {
   let html = `<div class="bgtext">藪の中</div><div class="top">${top}</div><svg id="threads"></svg>`;
   for (const id in D.CAST) {
     const c = D.CAST[id], sp = D.SPEAKERS[id], heard = S.opened.includes(id);
-    html += `<div class="node ${id === "dead" ? "dead" : ""} ${heard ? "heard" : "unheard"}" data-node="${id}" style="left:${c.x}%;top:${c.y}%">
+    html += `<div class="node ${id === "dead" ? "dead" : ""} ${heard ? "heard" : "unheard"}" data-node="${id}" style="left:${c.x}%;top:${boardY(c.y)}%">
       <div class="pic" style="background-image:url(${portrait(id)})"></div><div class="nm">${t(sp.name)}</div><div class="rl">${t(c.role)}${c.voice ? " · " + t(c.voice) : ""}</div>
       <span class="st">${heard ? t(TXT.heard) : t(TXT.unheard)}</span></div><div class="cluster" data-cl="${id}"></div>`;
   }
   html += `<div class="youNode"><div class="cluster" data-cl="frame" style="position:static;transform:none;margin:0 auto 4px"></div>${t(TXT.you)}</div>`;
+  html += contraList();
   if (asking) {
     const cur = S.answers[Q.id], o = cur ? Q.options.find(x => x.id === cur) : null;
     html += `<div class="qbar"><div class="row"><span class="qn">${fill(t(D.UI.qOf), { n: S.q + 1 })}</span><span class="qdots">${D.QUESTIONS.map((q, i) => `<i class="${i === S.q ? "on" : (q.id in S.answers ? "done" : "")}"></i>`).join("")}</span></div>
@@ -366,7 +371,7 @@ function renderBoard() {
       <div class="row"><span><button class="qbtn" id="qPrev" type="button" ${S.q === 0 ? "disabled" : ""}>${t(D.UI.prev)}</button><button class="qbtn ${cur === null ? "sel" : ""}" id="qBlank" type="button">${t(D.UI.blank)}</button></span>
       <button class="qbtn solid" id="qNext" type="button">${S.q === 7 ? t(D.UI.handIn) : t(D.UI.next)}</button></div></div>`;
   }
-  b.innerHTML = html;
+  b.innerHTML = html; wireContraList();
   const contraIds = new Set(D.CONTRA.flatMap(c => { const got = c.ids.filter(has); return got.length >= 2 ? got : []; }));
   S.pocket.forEach((id, i) => {
     const s = SLIPS[id], box = b.querySelector(`[data-cl="${s.src}"]`); if (!box) return;
@@ -394,7 +399,7 @@ function layoutBoard() {
   const b = $("#board"); if (b.hidden) return; const H = b.clientHeight;
   for (const id in D.CAST) {
     const node = b.querySelector(`[data-node="${id}"]`), cl = b.querySelector(`[data-cl="${id}"]`); if (!node || !cl) continue;
-    const c = D.CAST[id], cy = c.y / 100 * H, nh = node.offsetHeight;
+    const c = D.CAST[id], cy = boardY(c.y) / 100 * H, nh = node.offsetHeight;
     cl.style.left = c.x + "%";
     if (c.y >= 75) cl.style.top = Math.max(70, cy - nh / 2 - 12 - cl.offsetHeight) + "px"; else cl.style.top = (cy + nh / 2 + 10) + "px";
   }
@@ -411,15 +416,28 @@ function drawThreads() {
     s += `<text x="${(a[0] + c[0]) / 2}" y="${(a[1] + c[1]) / 2 - 6}" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="#6b665c" style="paint-order:stroke" stroke="#f3efe5" stroke-width="4">${t(L.label)}</text>`;
   }
   for (const id in D.CAST) { const n = nodeC(id), cl = b.querySelector(`[data-cl="${id}"]`); if (!n || !cl || !cl.children.length) continue; const r = cl.getBoundingClientRect(); const top = D.CAST[id].y >= 75 ? r.bottom - R.top : r.top - R.top; s += `<line x1="${n[0]}" y1="${n[1]}" x2="${r.left - R.left + r.width / 2}" y2="${top}" stroke="#1c1a16" stroke-width="1" opacity=".35"/>`; }
-  for (const c of D.CONTRA) {
-    const els = c.ids.filter(has).map(id => b.querySelector(`.slip[data-id="${id}"]`)).filter(Boolean); if (els.length < 2) continue;
+  D.CONTRA.forEach((c, ci) => {
+    const els = c.ids.filter(has).map(id => b.querySelector(`.slip[data-id="${id}"]`)).filter(Boolean); if (els.length < 2) return;
     for (let i = 0; i < els.length - 1; i++) {
       const [x1, y1] = ctr(els[i]), [x2, y2] = ctr(els[i + 1]), mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - Math.min(90, Math.abs(x2 - x1) * .25);
-      s += `<path d="M${x1} ${y1} Q${mx} ${my} ${x2} ${y2}" fill="none" stroke="#b3362a" stroke-width="1.8" stroke-dasharray="5 4" opacity=".85"/>`;
-      if (i === 0) s += `<text x="${mx}" y="${(y1 + y2) / 4 + my / 2 - 4}" text-anchor="middle" font-family="Inter,sans-serif" font-size="11.5" font-weight="600" fill="#b3362a" style="paint-order:stroke" stroke="#f3efe5" stroke-width="5">${t(c.label)}</text>`;
+      s += `<path class="ct" data-c="${ci}" d="M${x1} ${y1} Q${mx} ${my} ${x2} ${y2}" fill="none" stroke="#b3362a" stroke-width="1.8" stroke-dasharray="5 4"/>`;
     }
-  }
+  });
   svg.innerHTML = s;
+}
+/* the list of contradictions: hover one to see only its threads */
+function contraList() {
+  const found = D.CONTRA.map((c, i) => [c, i]).filter(([c]) => c.ids.filter(has).length >= 2);
+  if (!found.length) return "";
+  return `<div class="clist"><b>${lang === "zh" ? "矛盾" : "Contradictions"} · ${found.length}</b>${found.map(([c, i]) => `<span data-c="${i}">${t(c.label)}</span>`).join("")}</div>`;
+}
+function wireContraList() {
+  const b = $("#board");
+  b.querySelectorAll(".clist span").forEach(sp => {
+    const i = sp.dataset.c, c = D.CONTRA[i];
+    sp.onmouseenter = () => { b.classList.add("focus"); b.querySelectorAll(`.ct[data-c="${i}"]`).forEach(p => p.classList.add("on")); c.ids.forEach(id => b.querySelector(`.slip[data-id="${id}"]`)?.classList.add("lit")); };
+    sp.onmouseleave = () => { b.classList.remove("focus"); b.querySelectorAll(".ct.on").forEach(p => p.classList.remove("on")); b.querySelectorAll(".slip.lit").forEach(s => s.classList.remove("lit")); };
+  });
 }
 
 /* ---------------- flow ---------------- */
@@ -597,7 +615,7 @@ $("#lang").onclick = () => {
 /* ---------------- loop ---------------- */
 let lastT = performance.now();
 function loop(now) {
-  const dt = Math.min(.05, (now - lastT) / 1000); lastT = now; clock += dt;
+  const dt = Math.min(.05, (now - lastT) / 1000); lastT = now; clock += dt; watchPerf(dt);
   for (let i = tweens.length - 1; i >= 0; i--) { const tw = tweens[i]; tw.t += dt; const p = Math.min(1, tw.t / tw.dur); tw.fn(p); if (p >= 1) { tweens.splice(i, 1); tw.done && tw.done(); } }
   updRain(dt);
   if (!still) {

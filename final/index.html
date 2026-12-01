@@ -127,6 +127,15 @@ body:not(.zh) .node .nm{font-family:"Cormorant Garamond",serif;font-weight:700;f
 .cluster{position:absolute;z-index:2;display:flex;flex-wrap:wrap;gap:5px;justify-content:center;width:230px;transform:translateX(-50%)}
 .slip{font-family:var(--f-text);font-size:14px;font-weight:600;color:var(--ink);background:#fff;padding:4px 9px;border:1px solid rgba(28,26,22,.25);box-shadow:0 2px 5px rgba(28,26,22,.12);transform:rotate(var(--r,0deg));position:relative;display:inline-grid;line-height:1.2}
 body.zh .slip{font-size:13px}
+.clist{position:absolute;left:max(18px,env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:3;display:grid;gap:3px;max-width:260px;font:500 12px var(--f-ui)}
+.clist b{font:700 13px var(--f-ui);color:var(--red);letter-spacing:.06em;margin-bottom:2px}
+.clist span{color:var(--ink-2);padding:3px 8px;background:rgba(243,239,229,.9);border-left:2px solid var(--red);cursor:default}
+.clist span:hover{background:#fff;color:var(--ink)}
+.board svg .ct{opacity:.5;transition:opacity .2s}
+.board.focus svg .ct{opacity:.06}
+.board.focus svg .ct.on{opacity:1;stroke-width:2.6}
+.board.focus .slip{opacity:.3}
+.board.focus .slip.lit{opacity:1;box-shadow:0 0 0 2px var(--red)}
 .slip::before{content:"";position:absolute;top:-4px;left:50%;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:var(--red);box-shadow:0 1px 2px rgba(0,0,0,.3)}
 .slip.new{animation:pin .6s}
 @keyframes pin{0%{transform:translateY(-14px) scale(1.3) rotate(var(--r));opacity:0}100%{transform:rotate(var(--r))}}
@@ -221,7 +230,7 @@ body.zh .rdesc{font-size:18px;line-height:1.9}
 <div id="fade"></div>
 <div class="credit" id="credit"></div>
 
-<script src="js/data.js?v=12"></script>
-<script type="module" src="js/game.js?v=12"></script>
+<script src="js/data.js?v=13"></script>
+<script type="module" src="js/game.js?v=13"></script>
 </body>
 </html>
