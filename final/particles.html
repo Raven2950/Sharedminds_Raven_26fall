@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Whose Voice? · ink particles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@500;700&family=Inter:wght@500;600&display=swap">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<style>
+/* A sample of the particle direction: one figure and one memory, made of ink dots on rice paper. */
+:root{--paper:#e9e3d5;--ink:#1c1a16;--ink-2:#4a463e;--red:#b3362a}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font-family:"Shippori Mincho","Noto Serif SC",serif}
+#gl{position:fixed;inset:0;width:100%;height:100%}
+.paper{position:fixed;inset:0;pointer-events:none;mix-blend-mode:multiply;opacity:.5;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='420'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='3' seed='4'/><feColorMatrix values='0 0 0 0 .55  0 0 0 0 .5  0 0 0 0 .42  0 0 0 .55 0'/></filter><rect width='420' height='420' filter='url(%23f)'/></svg>")}
+.edges{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 160px 30px rgba(40,34,24,.4)}
+.ui{position:fixed;left:max(24px,env(safe-area-inset-left,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));display:grid;gap:12px;width:min(360px,calc(100vw - 48px));font:500 12px Inter,sans-serif;color:var(--ink-2)}
+.ui b{font:400 26px "Ma Shan Zheng",serif;color:var(--ink)}
+.ui label{display:grid;gap:6px}
+.ui input{accent-color:var(--red);width:100%}
+.ui button{font:600 13px Inter,sans-serif;padding:9px 14px;border:none;background:var(--ink);color:#f3efe5;cursor:pointer;justify-self:start}
+.ui button.on{background:var(--red)}
+.say{position:fixed;right:max(6vw,env(safe-area-inset-right,0px));bottom:calc(70px + env(safe-area-inset-bottom,0px));width:min(520px,50vw);font-size:clamp(15px,1.5vw,19px);line-height:1.9;text-shadow:0 0 18px var(--paper),0 0 6px var(--paper);opacity:0;transition:opacity 1.2s}
+.say.on{opacity:1}
+.say i{font-style:normal;font-family:"Ma Shan Zheng",serif;font-size:24px;display:block;margin-bottom:4px}
+.top{position:fixed;left:max(24px,env(safe-area-inset-left,0px));top:calc(20px + env(safe-area-inset-top,0px));font:400 30px "Ma Shan Zheng",serif}
+.top small{display:block;font:600 11px Inter,sans-serif;letter-spacing:.18em;color:var(--ink-2);text-transform:uppercase;margin-top:6px}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas><div class="paper"></div><div class="edges"></div>
+<div class="top">墨点样张<small>Ink particle sample · drag to look around</small></div>
+<div class="say" id="say"><i>真砂</i>可丈夫的眼里，只有轻蔑我的、冰冷的光。</div>
+<div class="ui">
+  <b>真砂</b>
+  <label>收集进度（模拟捡到她的词）<input id="prog" type="range" min="0" max="100" value="0"></label>
+  <button id="mem" type="button">展开她的回忆</button>
+</div>
+<script type="module">
+import * as THREE from "three";
+const $ = s => document.querySelector(s), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const renderer = new THREE.WebGLRenderer({ canvas: $("#gl"), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xe9e3d5);
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, .1, 200);
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+
+/* read an image and turn its ink into points: darker pixels give bigger, more opaque dots */
+async function sample(src, { maxPts, w, cut = .86, depth = .2, every = 1 }) {
+  const img = await new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = src; });
+  const s = Math.min(1, 520 / Math.max(img.width, img.height)), W = Math.round(img.width * s), H = Math.round(img.height * s);
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.drawImage(img, 0, 0, W, H);
+  const p = g.getImageData(0, 0, W, H).data, cand = [];
+  for (let y = 0; y < H; y += every) for (let x = 0; x < W; x += every) {
+    const i = (y * W + x) * 4, r = p[i], gg = p[i + 1], b = p[i + 2];
+    if (r > gg + 40 && r > b + 40) continue; /* skip the red seals */
+    const l = (r * .299 + gg * .587 + b * .114) / 255; if (l > cut) continue;
+    const dark = 1 - l / cut; if (Math.random() > .25 + dark * .9) continue;
+    cand.push([x, y, dark]);
+  }
+  for (let i = cand.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [cand[i], cand[j]] = [cand[j], cand[i]]; }
+  const n = Math.min(maxPts, cand.length), sc = w / W, h = H * sc;
+  const target = new Float32Array(n * 3), dark = new Float32Array(n), seed = new Float32Array(n);
+  for (let k = 0; k < n; k++) { const [x, y, d] = cand[k]; target.set([x * sc - w / 2, h - y * sc, (Math.random() - .5) * depth * (1 - d * .5)], k * 3); dark[k] = d; seed[k] = Math.random(); }
+  return { n, target, dark, seed, h };
+}
+
+/* one shader for every ink cloud: progress pulls each dot from its scattered place to its place in the picture */
+function inkPoints(S, { scatter, size = 1, opacity = .9, spread = 6 }) {
+  const geo = new THREE.BufferGeometry(), from = new Float32Array(S.n * 3);
+  for (let k = 0; k < S.n; k++) {
+    const t = S.target.subarray(k * 3, k * 3 + 3);
+    if (scatter === "mist") from.set([t[0] * 1.6 + (Math.random() - .5) * spread, Math.random() * S.h * 1.4, t[2] + (Math.random() - .5) * spread], k * 3);
+    else from.set([t[0] + (Math.random() - .5) * spread * .6, t[1] + (Math.random() - .5) * spread * .4 + spread * .2, t[2] - Math.random() * spread], k * 3);
+  }
+  geo.setAttribute("position", new THREE.BufferAttribute(S.target, 3));
+  geo.setAttribute("from", new THREE.BufferAttribute(from, 3));
+  geo.setAttribute("dark", new THREE.BufferAttribute(S.dark, 1));
+  geo.setAttribute("seed", new THREE.BufferAttribute(S.seed, 1));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { prog: { value: 0 }, time: { value: 0 }, size: { value: size * renderer.getPixelRatio() }, opacity: { value: opacity } },
+    vertexShader: `
+      attribute vec3 from; attribute float dark; attribute float seed;
+      uniform float prog, time, size; varying float vDark; varying float vSeed; varying float vSettle;
+      void main(){
+        float local = clamp((prog * 1.35 - seed * .35), 0., 1.); float e = local * local * (3. - 2. * local);
+        vec3 p = mix(from, position, e);
+        float drift = (1. - e) * .9 + .04;
+        p.x += sin(time * .35 + seed * 31. + p.y * .7) * drift;
+        p.y += sin(time * .27 + seed * 17.) * drift * .6;
+        p.z += cos(time * .3 + seed * 23.) * drift;
+        vec4 mv = modelViewMatrix * vec4(p, 1.);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = size * (1.4 + dark * 3.6) * (14. / -mv.z) * (1. + (1. - e) * .6);
+        vDark = dark; vSeed = seed; vSettle = e;
+      }`,
+    fragmentShader: `
+      uniform float opacity; varying float vDark; varying float vSeed; varying float vSettle;
+      void main(){
+        vec2 c = gl_PointCoord - .5; float r = length(c);
+        float ragged = .5 - .08 * sin(atan(c.y, c.x) * 5. + vSeed * 40.);
+        float a = smoothstep(ragged, ragged * .35, r);
+        a *= (.18 + vDark * .82) * opacity * (.25 + vSettle * .75);
+        if (a < .01) discard;
+        gl_FragColor = vec4(mix(vec3(.11,.10,.086), vec3(.33,.31,.28), 1. - vDark), a);
+      }`
+  });
+  return new THREE.Points(geo, mat);
+}
+
+let figure = null, memory = null, bamboo = [];
+const state = { prog: 0, memOn: false, memProg: 0, yaw: 0, tYaw: 0 };
+async function build() {
+  const fig = await sample("img/wash/fig-wife.webp", { maxPts: 16000, w: 2.6, cut: .86, depth: .35 });
+  figure = inkPoints(fig, { scatter: "mist", size: .9, spread: 7 }); figure.position.set(-1.6, 0, 0); scene.add(figure);
+  for (const [k, x, z, op] of [["ink/bamboo-1", -7, -6, .55], ["ink/bamboo-2", 6, -9, .4], ["ink/bamboo-3", 1.5, -14, .28], ["ink/bamboo-1", 11, -4, .5], ["ink/bamboo-3", -12, -11, .32]]) {
+    const b = await sample(`img/${k}.webp`, { maxPts: 9000, w: 7, cut: .8, depth: .3 });
+    const pts = inkPoints(b, { scatter: "mist", size: .8, opacity: op, spread: 2 }); pts.position.set(x, -.2, z); pts.material.uniforms.prog.value = 1; scene.add(pts); bamboo.push(pts);
+  }
+  const mem = await sample("img/wash/mem-wife.webp", { maxPts: 42000, w: 9, cut: .84, depth: .6 });
+  memory = inkPoints(mem, { scatter: "ink", size: .75, opacity: .8, spread: 5 }); memory.position.set(3.4, .6, -3.5); scene.add(memory);
+}
+build();
+
+$("#prog").oninput = e => state.prog = +e.target.value / 100;
+$("#mem").onclick = () => { state.memOn = !state.memOn; $("#mem").classList.toggle("on", state.memOn); $("#mem").textContent = state.memOn ? "让回忆散去" : "展开她的回忆"; $("#say").classList.toggle("on", state.memOn); };
+let drag = null;
+addEventListener("pointerdown", e => { if (e.target.id === "gl") drag = { x: e.clientX, yaw: state.tYaw }; });
+addEventListener("pointerup", () => drag = null);
+addEventListener("pointermove", e => { if (drag) state.tYaw = Math.max(-.5, Math.min(.5, drag.yaw - (e.clientX - drag.x) * .003)); });
+
+let t0 = performance.now(), last = t0, shown = 0;
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; const time = (now - t0) / 1000;
+  shown += (state.prog - shown) * Math.min(1, dt * 1.6);
+  state.memProg += ((state.memOn ? 1 : 0) - state.memProg) * Math.min(1, dt * (state.memOn ? .7 : 1.2));
+  state.yaw += (state.tYaw - state.yaw) * Math.min(1, dt * 4);
+  for (const o of [figure, memory, ...bamboo]) if (o) o.material.uniforms.time.value = time;
+  if (figure) figure.material.uniforms.prog.value = .06 + shown * .94;
+  if (memory) memory.material.uniforms.prog.value = state.memProg;
+  const r = 9.5; camera.position.set(Math.sin(state.yaw) * r - .3, 1.7 + Math.sin(time * .4) * .03, Math.cos(state.yaw) * r);
+  camera.lookAt(.3, 1.4, -1);
+  renderer.render(scene, camera); requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
