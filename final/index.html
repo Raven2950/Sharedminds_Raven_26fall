@@ -41,9 +41,9 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:3px}
 .hud{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));display:flex;gap:6px;z-index:20}
 .hbtn{font:600 12px var(--f-ui);color:var(--ink);background:rgba(243,239,229,.75);border:1px solid rgba(28,26,22,.35);padding:6px 10px;cursor:pointer;border-radius:1px}
 .hbtn:hover{background:var(--paper-2)}
-.hbtn.board{background:var(--ink);color:var(--paper-2);border-color:var(--ink)}
-.hbtn.board b{display:inline-block;min-width:18px;margin-left:6px;background:var(--red);color:#fff;border-radius:9px;padding:0 5px;font-size:11px}
-.hbtn.board.bump{animation:bump .5s}
+.hbtn.bbtn{background:var(--ink);color:var(--paper-2);border-color:var(--ink)}
+.hbtn.bbtn b{display:inline-block;min-width:18px;margin-left:6px;background:var(--red);color:#fff;border-radius:9px;padding:0 5px;font-size:11px}
+.hbtn.bbtn.bump{animation:bump .5s}
 @keyframes bump{40%{transform:scale(1.15)}}
 .place{position:fixed;left:max(22px,env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));z-index:20;pointer-events:none}
 .place b{display:block;font-family:var(--f-jp);font-weight:400;font-size:34px;line-height:1;color:var(--ink)}
@@ -58,7 +58,7 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:3px}
 .gbtn:disabled{opacity:.35;cursor:default}
 
 /* title */
-.title{position:fixed;inset:0;display:grid;place-items:center;text-align:center;z-index:40;transition:opacity 1.2s}
+.title{position:fixed;inset:0;display:grid;place-items:center;text-align:center;z-index:40;transition:opacity 1.2s;background:radial-gradient(ellipse 42% 46% at 50% 48%,rgba(233,227,213,.92),rgba(233,227,213,.55) 60%,rgba(233,227,213,0) 100%)}
 .title.gone{opacity:0;pointer-events:none}
 .title h1{margin:0;font-family:"Cormorant Garamond",serif;font-weight:600;font-size:clamp(46px,8vw,104px);letter-spacing:.04em;color:var(--ink);line-height:1}
 .title .zh{font-family:"Ma Shan Zheng",serif;font-size:clamp(40px,6vw,76px);color:var(--ink);margin-top:10px;letter-spacing:.2em}
@@ -208,7 +208,7 @@ body.zh .rdesc{font-size:18px;line-height:1.9}
 </div></div>
 
 <nav class="chapters" id="chapters" aria-label="Chapters"></nav>
-<div class="hud"><button class="hbtn board" id="boardBtn" type="button" hidden></button><button class="hbtn" id="sound" type="button"></button><button class="hbtn" id="lang" type="button"></button></div>
+<div class="hud"><button class="hbtn bbtn" id="boardBtn" type="button" hidden></button><button class="hbtn" id="sound" type="button"></button><button class="hbtn" id="lang" type="button"></button></div>
 <div class="place" id="place"></div>
 <div class="hint" id="hint"></div>
 <div class="toast" id="toast"></div>
@@ -221,7 +221,7 @@ body.zh .rdesc{font-size:18px;line-height:1.9}
 <div id="fade"></div>
 <div class="credit" id="credit"></div>
 
-<script src="js/data.js?v=9"></script>
-<script type="module" src="js/game.js?v=9"></script>
+<script src="js/data.js?v=10"></script>
+<script type="module" src="js/game.js?v=10"></script>
 </body>
 </html>
