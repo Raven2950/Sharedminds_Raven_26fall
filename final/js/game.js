@@ -719,7 +719,7 @@ async function boot() {
   relabel(); fadeIn();
   ["ink/scene-woodcutter", "ink/scene-bandit", "ink/scene-wife", "ink/scene-dead", "ink/scene-priest", "ink/scene-policeman", "ink/scene-mother"].forEach(tex);
   $("#t-loading").hidden = true; const st = $("#start"); st.hidden = false;
-  st.onclick = () => { initAudio(); if (AC.state === "suspended") AC.resume(); $("#title").classList.add("gone"); setTimeout(() => $("#title").remove(), 1200); prologue(); };
+  st.onclick = () => { initAudio(); D.BRIEF.forEach(p => sceneFX(`gn/${p.img}`, { feather: "soft" }).catch(() => { })); if (AC.state === "suspended") AC.resume(); $("#title").classList.add("gone"); setTimeout(() => $("#title").remove(), 1200); prologue(); };
 }
 window.__wv = { S, visit: id => visit(id), leave: () => leave(), truth: () => truth(), openBoard: m => openBoard(m) };
 boot();
