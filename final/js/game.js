@@ -103,7 +103,7 @@
     const lines = t(D.PROLOGUE), last = S.pro >= lines.length - 1;
     layer.innerHTML = `<div class="cap"><small>羅生門 · Rashōmon</small></div><div class="sub"><p class="say" id="say">${lineHTML(lines[S.pro])}</p>
       <div class="ctl"><span class="tap">${S.pro + 1} / ${lines.length}${/\{/.test(lines[S.pro]) ? " · " + t(D.UI.tapGold) : ""}</span><button class="btn" id="go" type="button">${last ? t(D.UI.begin) : t(D.UI.next)}</button></div></div>`;
-    const say = $("#say"); wireGrabs(say); requestAnimationFrame(() => say.classList.add("in"));
+    const say = $("#say"); wireGrabs(say); setTimeout(() => say.classList.add("in"), 30);
     $("#go").onclick = () => { if (last) { setBg("tower"); setTimeout(hub, still ? 0 : 900); } else { S.pro++; prologue(); } };
   }
 
@@ -135,7 +135,7 @@
     layer.innerHTML = `<div class="cap"><small>${t(sp.title)}</small></div><div class="sub"><p class="say" id="say">${lineHTML(lines[S.line])}</p>
       <div class="ctl"><span class="tap">${S.line + 1} / ${lines.length}${/\{/.test(lines[S.line]) ? " · " + t(D.UI.tapGold) : ""}</span>
       <span><button class="btn ghost" id="back" type="button">${t(D.UI.back)}</button> <button class="btn" id="next" type="button">${last ? t(D.UI.back) : t(D.UI.next)}</button></span></div></div>`;
-    const say = $("#say"); wireGrabs(say); requestAnimationFrame(() => say.classList.add("in"));
+    const say = $("#say"); wireGrabs(say); setTimeout(() => say.classList.add("in"), 30);
     $("#back").onclick = hub;
     $("#next").onclick = () => { if (last) hub(); else { S.line++; scene(); } };
   }
