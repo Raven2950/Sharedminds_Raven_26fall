@@ -279,3 +279,67 @@ WV.UI = {
   lang: { zh: "EN", en: "中文" },
   credit: { zh: "文本：芥川龙之介《竹林中》（1922）与《罗生门》（1915），公版，由作者节选翻译。画面：FLUX schnell，经由 ITP Replicate 代理生成。", en: "Text: Ryūnosuke Akutagawa, In a Grove (1922) and Rashōmon (1915), public domain, excerpted and translated for this game. Pictures: FLUX schnell via the ITP Replicate proxy." }
 };
+
+/* ---------- added for the ink version: the briefing, the cast, the case board ---------- */
+
+/* What everyone agrees on. Told before the player hears any statement. */
+WV.BRIEF = [
+  { img: "brief-road",
+    zh: "金泽武弘，二十六岁，若狭国的武士。他带着十九岁的妻子真砂上路。她骑马，垂着面纱；他步行，佩着太刀，背着弓箭。",
+    en: "Kanazawa no Takehiro, twenty-six, a samurai from Wakasa, is on the road with his wife Masago, nineteen. She rides a horse behind a veil. He walks beside her with a sword, a bow and a quiver of arrows." },
+  { img: "brief-found",
+    zh: "第二天早上，一个樵夫走进山科驿道旁的竹林，发现了武弘。他仰面倒在一棵杉树下，胸口有一处刺伤，已经死了。",
+    en: "The next morning, a woodcutter walks into a grove off the Yamashina road and finds Takehiro lying face up at the foot of a cedar. One stab wound to the chest. He is dead." },
+  { img: "brief-objects",
+    zh: "尸体旁边没有刀。只有杉树根下的一根绳子，和一把梳子。竹叶被踩得一片狼藉。",
+    en: "There is no sword beside him. Only a rope at the foot of the cedar, and a comb. The bamboo leaves are trampled all around." },
+  { img: "brief-caught",
+    zh: "当晚，捕快在石桥上抓到了大盗多襄丸。他带着武弘的弓箭，那匹马就在路边吃草。",
+    en: "That night, a constable catches the bandit Tajōmaru on a stone bridge. He is carrying Takehiro's bow and arrows. The horse is grazing by the road." },
+  { img: "brief-missing",
+    zh: "真砂不见了。",
+    en: "Masago is gone." },
+  { img: "brief-court",
+    zh: "检非违使传唤了七个人。其中三个人——强盗、妻子，还有借巫女之口说话的死者——都说，人是自己杀的。",
+    en: "The magistrate questions seven people. Three of them, the bandit, the wife, and the dead man speaking through a medium, each say they did it." }
+];
+WV.BRIEF_END = { zh: "供状就在你面前。天亮之前，拼出你相信的那一晚。", en: "The statements are in front of you. Before dawn, piece together the night you believe." };
+
+/* who each person is, for the case board */
+WV.CAST = {
+  dead: { portrait: "p-takehiro", x: 50, y: 50,
+    role: { zh: "死者 · 若狭的武士，26 岁", en: "The dead man · a samurai from Wakasa, 26" },
+    voice: { zh: "借巫女之口说话", en: "speaks through a medium" } },
+  wife: { portrait: "p-masago", x: 76, y: 24,
+    role: { zh: "武弘的妻子，19 岁 · 失踪后在清水寺忏悔", en: "Takehiro's wife, 19 · went missing, then confessed at a temple" } },
+  bandit: { portrait: "p-tajomaru", x: 24, y: 24,
+    role: { zh: "大盗 · 被捕后招供", en: "A notorious bandit · confessed after his arrest" } },
+  woodcutter: { portrait: "p-woodcutter", x: 13, y: 60,
+    role: { zh: "发现尸体的人", en: "Found the body" } },
+  priest: { portrait: "p-priest", x: 33, y: 86,
+    role: { zh: "前一天在路上见过这对夫妻", en: "Saw the couple on the road the day before" } },
+  policeman: { portrait: "p-constable", x: 67, y: 86,
+    role: { zh: "抓到多襄丸的人", en: "Caught Tajōmaru" } },
+  mother: { portrait: "p-mother", x: 87, y: 60,
+    role: { zh: "真砂的母亲", en: "Masago's mother" } }
+};
+WV.LINKS = [
+  { a: "dead", b: "wife", label: { zh: "夫妻", en: "husband and wife" } },
+  { a: "mother", b: "wife", label: { zh: "母女", en: "mother and daughter" } },
+  { a: "policeman", b: "bandit", label: { zh: "抓捕", en: "arrested" } },
+  { a: "woodcutter", b: "dead", label: { zh: "发现尸体", en: "found the body" } },
+  { a: "priest", b: "dead", label: { zh: "前一天见过", en: "saw them the day before" } },
+  { a: "bandit", b: "dead", label: { zh: "？", en: "?" } }
+];
+
+/* contradictions: when two or more of these slips are on the board, a red thread joins them */
+WV.CONTRA = [
+  { ids: ["bandit_i", "wife_i", "dead_i"], label: { zh: "三个人都说是自己杀的", en: "Three people say they did it" } },
+  { ids: ["sword", "dagger_w", "nosword"], label: { zh: "太刀？小刀？还是什么刀都没有？", en: "A sword? A dagger? Or no blade at all?" } },
+  { ids: ["untie_b", "untie_w", "cutone"], label: { zh: "到底是谁解开了绳子？", en: "Who untied the rope?" } },
+  { ids: ["vanished", "survived", "fled", "missing"], label: { zh: "她去了哪里？", en: "Where did she go?" } },
+  { ids: ["shame_b", "diewithme", "killhim"], label: { zh: "她对谁说了“死”？", en: "Who did she tell to die?" } },
+  { ids: ["contempt", "warn"], label: { zh: "那一眼里是轻蔑，还是警告？", en: "Contempt in his eyes, or a warning?" } },
+  { ids: ["arrows20", "arrows17"], label: { zh: "二十多支箭，还是十七支？", en: "Twenty-odd arrows, or seventeen?" } },
+  { ids: ["someone", "nosword"], label: { zh: "那把刀去了哪里？", en: "Where did the blade go?" } }
+];
