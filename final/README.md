@@ -17,13 +17,14 @@ It is dusk, and you are waiting out the rain beneath the Rashōmon gate. Up in t
 7. **Other universes.** Other versions stacked behind yours, with the places they differ from yours marked in red.
 8. **Afterward.** Back at the gate.
 
-Chinese and English, switchable at the top.
+Built with three.js. Drag to look around, click a lantern to hear a voice. Rain, wind, crickets and interface sounds are synthesized in the browser. Chinese and English, switchable at the top.
 
 ## Files
 
-- `index.html` — page and styles
+- `index.html` — game shell: HUD, dialogue box, pocket, question scroll, result screen
+- `js/game3d.js` — the three.js world (the gate in the rain, the bamboo grove, lanterns, unrolling scrolls, the 3D multiverse), synthesized sound, and the game logic
 - `js/data.js` — all text (both languages), the eight questions, scoring tags, the 16 types
-- `js/game.js` — game logic
+- `v2.html` + `js/game-v2.js` — the earlier 2D version
 - `img/` — pictures, generated with FLUX schnell through the ITP Replicate proxy
 - `slice-v1.html` — the first slice (four doors, one sentence)
 
