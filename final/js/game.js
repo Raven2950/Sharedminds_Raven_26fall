@@ -319,7 +319,7 @@ function updHover() {
 }
 function click() {
   if (S.mode === "hub" && hovered && lanterns[hovered]) visit(hovered);
-  else if (S.mode === "multi" && hovered != null) { const c = multiCards.find(c => c.mesh.userData.id === hovered); if (c) { multiZ = c.z + 3.4; multiInput = 0; } }
+  else if (S.mode === "multi" && hovered != null) { const c = multiCards.find(c => c.mesh.userData.id === hovered); if (c) { multiZ = c.z + 5.2; multiInput = 0; } }
 }
 
 /* ---------------- sound ---------------- */
@@ -699,7 +699,7 @@ function multiverse() {
     const key = UIMG.has(`u-${u.a.q1}-${u.a.q2}`) ? `wash/u-${u.a.q1}-${u.a.q2}` : "wash/brief-objects";
     sceneFX(key, { feather: "soft" }).then(F => { if (!mesh.parent) return; const old = mesh.material.map; mesh.material.map = cardTex(u, ans, i === 0, F.canvas); mesh.material.needsUpdate = true; old.dispose(); }).catch(() => { });
   });
-  multiMin = -(multiCards.length - 1) * 3.2 + 3.4; multiMax = 3.4; multiZ = 3.4;
+  multiMin = -(multiCards.length - 1) * 3.2 + 5.2; multiMax = 5.2; multiZ = 5.2;
   camTo(MULTI.clone().add(V(0, 0, multiZ)), MULTI.clone().add(V(0, 0, multiZ - 10)), true);
   const all = [you, ...others], count = o => all.filter(u => (u.a.q1 ?? null) === o).length, rows = [...D.QUESTIONS[0].options.map(o => [o.id, t(o.label)]), [null, t(D.UI.blank)]];
   const h = $("#multiHud"); h.hidden = false;
@@ -709,11 +709,11 @@ function multiverse() {
 function updMulti() {
   if (S.mode !== "multi") return;
   /* when you stop scrolling, settle on the nearest page so it can be read */
-  if (performance.now() - multiInput > 380 && multiCards.length) { const near = multiCards.reduce((b, c) => Math.abs(c.z + 3.4 - multiZ) < Math.abs(b.z + 3.4 - multiZ) ? c : b); multiZ += (near.z + 3.4 - multiZ) * .12; }
+  if (performance.now() - multiInput > 380 && multiCards.length) { const near = multiCards.reduce((b, c) => Math.abs(c.z + 5.2 - multiZ) < Math.abs(b.z + 5.2 - multiZ) ? c : b); multiZ += (near.z + 5.2 - multiZ) * .12; }
   camTo(MULTI.clone().add(V(0, 0, multiZ)), MULTI.clone().add(V(0, 0, multiZ - 10)), false, 2.6);
   for (const c of multiCards) {
     const d = rig.pos.z - MULTI.z - c.z;
-    c.mesh.material.opacity = d < 1.2 ? Math.max(0, (d - .4) / .8) : d < 4.4 ? 1 : Math.max(.06, .32 - (d - 4.4) * .03);
+    c.mesh.material.opacity = d < 1.6 ? Math.max(0, (d - .6) / 1) : d < 6.6 ? 1 : Math.max(.06, .3 - (d - 6.6) * .03);
     c.mesh.visible = c.mesh.material.opacity > .01; c.mesh.scale.setScalar(hovered === c.mesh.userData.id ? 1.03 : 1);
   }
 }
