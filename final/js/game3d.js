@@ -274,7 +274,7 @@ const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 let drag = null, hovered = null;
 canvas.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, yaw: rig.dragYaw, pitch: rig.dragPitch, moved: 0 }; });
 addEventListener("pointerup", e => {
-  if (drag && drag.moved < 6 && e.target === canvas) click();
+  if (drag && drag.moved < 6 && e.target === canvas) { mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); updHover(); click(); }
   drag = null;
 });
 addEventListener("pointermove", e => {
@@ -703,4 +703,5 @@ async function boot() {
   $("#t-loading").hidden = true; const st = $("#start"); st.hidden = false;
   st.onclick = () => { initAudio(); if (AC.state === "suspended") AC.resume(); $("#title").classList.add("gone"); setTimeout(() => $("#title").remove(), 1000); prologue(); };
 }
+window.__wv = { S, visit: id => visit(id), leave: () => leave(), caseMode: () => caseMode(), multiverse: () => multiverse(), epilogue: () => epilogue() };
 boot();
