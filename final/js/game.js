@@ -200,6 +200,7 @@ function hideScroll(instant) {
   if (!scrollObj) return; const s = scrollObj; scrollObj = null;
   if (instant) { scene.remove(s.g); return; }
   tween(.6, p => { const k = 1 - ease(p); s.sheet.scale.y = .02 + .98 * k; s.top.position.y = 1.78 * k; s.bot.position.y = -1.78 * k; }, () => scene.remove(s.g));
+  setTimeout(() => scene.remove(s.g), 900); /* in case frames are paused */
 }
 
 /* ---------------- camera ---------------- */
