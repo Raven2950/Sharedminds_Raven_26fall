@@ -26,6 +26,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .paper{position:fixed;inset:0;pointer-events:none;mix-blend-mode:multiply;opacity:.55;
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='420'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='3' seed='4'/><feColorMatrix values='0 0 0 0 .55  0 0 0 0 .5  0 0 0 0 .42  0 0 0 .55 0'/></filter><rect width='420' height='420' filter='url(%23f)'/></svg>")}
 .edges{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 160px 30px rgba(40,34,24,.45),inset 0 0 40px rgba(40,34,24,.35)}
+.memory{position:fixed;top:0;bottom:0;right:0;left:26%;background-size:cover;background-position:center;mix-blend-mode:multiply;opacity:0;transition:opacity 1.6s ease;pointer-events:none}
+.memory.on{opacity:.96}
 #fade{position:fixed;inset:0;background:var(--paper);pointer-events:none;opacity:1;transition:opacity 1s ease;z-index:50}
 #fade.clear{opacity:0}
 [hidden]{display:none!important}
@@ -67,21 +69,24 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:3px}
 .title .gbtn{margin-top:20px}
 
 /* dialogue */
-.dialog{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));width:min(880px,calc(100vw - 32px));z-index:25;
-  background:rgba(246,242,233,.94);box-shadow:0 10px 40px rgba(28,26,22,.25),inset 0 0 0 1px rgba(28,26,22,.25);padding:24px clamp(20px,3vw,34px) 16px;cursor:pointer;animation:rise .35s ease}
-@keyframes rise{from{opacity:0;margin-bottom:-12px}to{opacity:1;margin-bottom:0}}
-.dialog .plate{position:absolute;left:24px;top:-18px;display:flex;gap:8px;align-items:center}
-.dialog .plate b{background:var(--red);color:#fff;font-family:var(--f-brush);font-weight:400;font-size:20px;padding:4px 12px 2px;letter-spacing:.06em}
-.dialog .plate small{font:600 10px var(--f-ui);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);background:rgba(246,242,233,.94);padding:3px 6px}
-.dialog .face{position:absolute;right:18px;top:-54px;width:84px;height:84px;border-radius:50%;background-size:cover;background-position:center;box-shadow:0 0 0 3px var(--paper-2),0 6px 16px rgba(28,26,22,.3);background-color:#fff}
-.dialog .txt{font-family:var(--f-text);font-size:clamp(20px,2.4vw,26px);line-height:1.65;min-height:3.3em;color:var(--ink);text-wrap:pretty;font-weight:500}
-body.zh .dialog .txt{font-size:clamp(18px,2.1vw,23px);line-height:1.8}
+.dialog{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(44px + env(safe-area-inset-bottom,0px));width:min(920px,calc(100vw - 40px));z-index:25;cursor:pointer;text-align:center;animation:rise .6s ease}
+.dialog.side{left:auto;right:max(5vw,env(safe-area-inset-right,0px));transform:none;width:min(640px,54vw);text-align:left;bottom:calc(70px + env(safe-area-inset-bottom,0px))}
+@keyframes rise{from{opacity:0;margin-bottom:-10px}to{opacity:1;margin-bottom:0}}
+.dialog .plate{display:flex;gap:12px;align-items:baseline;justify-content:center;margin-bottom:10px}
+.dialog.side .plate{justify-content:flex-start}
+.dialog .plate b{font-family:var(--f-brush);font-weight:400;font-size:34px;line-height:1;color:var(--ink);text-shadow:0 0 14px var(--paper),0 0 4px var(--paper)}
+body:not(.zh) .dialog .plate b{font-family:"Cormorant Garamond",serif;font-weight:700;font-size:30px}
+.dialog .plate b::before{content:"";display:inline-block;width:9px;height:9px;background:var(--red);margin-right:12px;vertical-align:middle;transform:rotate(45deg)}
+.dialog .plate small{font:600 11px var(--f-ui);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);text-shadow:0 0 8px var(--paper)}
+.dialog .face{display:none!important}
+.dialog .txt{font-family:var(--f-text);font-size:clamp(22px,2.6vw,31px);line-height:1.5;min-height:2.3em;color:var(--ink);text-wrap:pretty;font-weight:600;text-shadow:0 0 26px var(--paper),0 0 12px var(--paper),0 0 4px var(--paper),0 0 2px var(--paper)}
+body.zh .dialog .txt{font-size:clamp(19px,2.2vw,27px);line-height:1.7}
 .dialog .txt .c{opacity:0}
 .dialog .txt .c.on{opacity:1;transition:opacity .15s}
 .grab{color:var(--red);background:none;border:none;border-bottom:2px solid var(--red);padding:0 2px;cursor:pointer;font-weight:700}
 .grab:hover{background:rgba(179,54,42,.08)}
 .grab.got{color:var(--ink-2);border-bottom:1px dotted var(--wash);font-weight:500;cursor:default}
-.dialog .meta{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font:500 12px var(--f-ui);color:var(--wash)}
+.dialog .meta{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:10px;font:500 12px var(--f-ui);color:var(--ink-2);text-shadow:0 0 8px var(--paper)}
 .dialog .more{color:var(--red);font-size:13px;animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:0}}
 
@@ -93,17 +98,16 @@ body.zh .dialog .txt{font-size:clamp(18px,2.1vw,23px);line-height:1.8}
 @keyframes toast{0%{opacity:0;transform:translateY(-8px)}10%,80%{opacity:1;transform:none}100%{opacity:0}}
 
 /* the briefing: a handscroll told in pictures */
-.brief{position:fixed;inset:0;z-index:30;background:var(--paper);display:grid;grid-template-rows:auto 1fr auto;overflow:hidden;animation:fadeIn .8s ease}
-@keyframes fadeIn{from{opacity:0}to{opacity:1}}
-.brief .head{padding:calc(22px + env(safe-area-inset-top,0px)) 24px 0;text-align:center}
-.brief .head b{font-family:var(--f-brush);font-weight:400;font-size:40px;color:var(--ink)}
-.brief .head small{display:block;font:600 11px var(--f-ui);letter-spacing:.24em;color:var(--wash);text-transform:uppercase}
-.brief .frame{position:relative;margin:16px auto 0;width:min(1060px,calc(100vw - 40px));aspect-ratio:16/9;max-height:56vh;overflow:hidden;mix-blend-mode:multiply}
-.brief .frame div{position:absolute;inset:0;background-size:cover;background-position:center;animation:kb 14s ease-out forwards}
-@keyframes kb{from{transform:scale(1.04)}to{transform:scale(1.14)}}
-.brief .cap{width:min(760px,calc(100vw - 40px));margin:16px auto 0;text-align:center;font-family:var(--f-text);font-size:clamp(19px,2.2vw,24px);line-height:1.7;color:var(--ink);min-height:4.6em}
-body.zh .brief .cap{font-size:clamp(17px,1.9vw,21px);line-height:1.9}
-.brief .foot{display:flex;justify-content:center;align-items:center;gap:18px;padding:10px 20px calc(22px + env(safe-area-inset-bottom,0px))}
+.brief{position:fixed;inset:0;z-index:30;background:var(--paper);overflow:hidden;animation:fadeIn .8s ease}
+.brief .frame{position:absolute;inset:0}
+.brief .frame div{position:absolute;inset:-3%;background-size:cover;background-position:center;mix-blend-mode:multiply;animation:kb 16s ease-out forwards}
+@keyframes kb{from{transform:scale(1.02)}to{transform:scale(1.1)}}
+.brief .head{position:absolute;left:max(30px,env(safe-area-inset-left,0px));top:calc(24px + env(safe-area-inset-top,0px));z-index:2}
+.brief .head b{display:block;font-family:var(--f-brush);font-weight:400;font-size:60px;line-height:1;color:var(--ink);text-shadow:0 0 16px var(--paper)}
+.brief .head small{display:block;margin-top:8px;font:600 11px var(--f-ui);letter-spacing:.22em;color:var(--ink-2);text-transform:uppercase}
+.brief .cap{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));width:min(880px,calc(100vw - 48px));text-align:center;font-family:var(--f-text);font-weight:600;font-size:clamp(21px,2.5vw,29px);line-height:1.55;color:var(--ink);text-shadow:0 0 24px var(--paper),0 0 10px var(--paper),0 0 3px var(--paper);z-index:2}
+body.zh .brief .cap{font-size:clamp(18px,2.05vw,25px);line-height:1.85}
+.brief .foot{position:absolute;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;align-items:center;gap:18px;z-index:2}
 .dots{display:flex;gap:8px}
 .dots i{width:7px;height:7px;border-radius:50%;background:var(--paper-3)}
 .dots i.on{background:var(--red)}
@@ -116,9 +120,12 @@ body.zh .brief .cap{font-size:clamp(17px,1.9vw,21px);line-height:1.9}
 .board .top small{display:block;font:500 12px var(--f-ui);color:var(--ink-2);max-width:56ch;margin-top:2px}
 .board svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 .node{position:absolute;transform:translate(-50%,-50%);width:160px;text-align:center;z-index:2}
-.node .pic{width:92px;height:92px;margin:0 auto;border-radius:50%;background-size:cover;background-position:center;background-color:#fff;box-shadow:0 0 0 2px var(--ink),0 0 0 6px var(--paper-2),0 6px 18px rgba(28,26,22,.2);filter:grayscale(1) contrast(1.05)}
-.node.dead .pic{width:112px;height:112px;box-shadow:0 0 0 3px var(--red),0 0 0 7px var(--paper-2),0 6px 18px rgba(28,26,22,.25)}
-.node.unheard .pic{opacity:.5}
+.node .pic{position:relative;width:104px;height:124px;margin:0 auto}
+.node .pic img{position:absolute;left:50%;bottom:0;transform:translateX(-50%);max-width:100%;max-height:100%;transition:opacity 1.2s ease}
+.node .pic img:not([src]){display:none}
+.node.dead .pic{width:124px;height:150px}
+.node.dead .pic::after{content:"";position:absolute;left:18%;right:18%;bottom:-7px;height:3px;background:var(--red)}
+.node.unheard .nm{opacity:.55}
 .node .nm{font-family:var(--f-brush);font-size:24px;line-height:1.1;margin-top:8px}
 body:not(.zh) .node .nm{font-family:"Cormorant Garamond",serif;font-weight:700;font-size:20px}
 .node .rl{font:500 11px/1.35 var(--f-ui);color:var(--ink-2);margin-top:2px}
@@ -209,7 +216,7 @@ body.zh .rdesc{font-size:18px;line-height:1.9}
 </head>
 <body>
 <canvas id="gl"></canvas>
-<div class="paper"></div><div class="edges"></div>
+<div class="memory" id="memory"></div><div class="paper"></div><div class="edges"></div>
 
 <div class="title" id="title"><div>
   <h1>Whose Voice?</h1><div class="zh">谁的声音</div><span class="seal">藪の中</span>
@@ -230,7 +237,7 @@ body.zh .rdesc{font-size:18px;line-height:1.9}
 <div id="fade"></div>
 <div class="credit" id="credit"></div>
 
-<script src="js/data.js?v=14"></script>
-<script type="module" src="js/game.js?v=14"></script>
+<script src="js/data.js?v=15"></script>
+<script type="module" src="js/game.js?v=15"></script>
 </body>
 </html>

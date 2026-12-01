@@ -1,5 +1,5 @@
 /* Whose Voice? — ink version. three.js world built from ink-painted layers on rice paper.
-   Text and rules: data.js (window.WV). Pictures: img/ink/. */
+   Text and rules: data.js (window.WV). Pictures: img/ink/ (backgrounds) and img/gn/ (figures and scenes), all run through one ink filter. */
 import * as THREE from "three";
 
 const D = window.WV, $ = s => document.querySelector(s);
@@ -24,7 +24,7 @@ const TXT = {
   loading: { zh: "载入中", en: "loading" }, start: { zh: "进入", en: "Enter" },
   chapters: { gate: { zh: "罗生门", en: "Rashōmon" }, case: { zh: "案情", en: "The Case" }, voices: { zh: "七个声音", en: "Seven Voices" }, truth: { zh: "拼出真相", en: "The Truth" }, multi: { zh: "平行宇宙", en: "Multiverse" }, end: { zh: "尾声", en: "Afterward" } },
   places: { gate: ["羅生門", { zh: "城门 · 黄昏 · 雨", en: "The city gate · dusk · rain" }], grove: ["藪の中", { zh: "山科驿道旁的竹林", en: "A grove off the Yamashina road" }], multi: ["多元宇宙", { zh: "所有人的那一晚", en: "Everyone's version of that night" }] },
-  hubHint: { zh: "拖动环顾 · 点一盏灯笼，去听那个人说话", en: "Drag to look around · Click a lantern to hear that person" },
+  hubHint: { zh: "拖动环顾 · 点一个人，听他说话。捡齐他的话，他才会完整地出现。", en: "Drag to look around · Click someone to hear them. Collect all their words and they come fully into view." },
   visitMeta: { zh: "点击继续 · 点红色的词，把它钉到案情板上", en: "Click to continue · Click a red word to pin it to the case board" },
   leave: { zh: "回到竹林", en: "Back to the grove" },
   piece: { zh: "拼出真相", en: "Piece together the truth" },
@@ -47,8 +47,6 @@ const TXT = {
   again: { zh: "再拼一次", en: "Piece it together again" }, restart: { zh: "从头再来", en: "Start over" },
   yourUni: { zh: "你的宇宙", en: "Your universe" }, gateName: { zh: "罗生门", en: "Rashōmon" }, narrator: { zh: "你", en: "You" }
 };
-const sceneImg = id => `ink/scene-${id}`;
-const portrait = id => `img/ink/${D.CAST[id].portrait}.webp`;
 
 /* ---------------- renderer ---------------- */
 const canvas = $("#gl");
@@ -70,6 +68,73 @@ const GATE = V(0, 0, 0), GROVE = V(300, 0, 0), MULTI = V(-300, 0, 0);
 const loader = new THREE.TextureLoader(), texCache = {};
 function tex(key) { if (!texCache[key]) { const x = loader.load(`img/${key}.webp`); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; texCache[key] = x; } return texCache[key]; }
 function canvasTex(w, h, draw) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; return x; }
+
+/* ---------------- one shared look for every picture ----------------
+   Every generated picture goes through the same treatment, so they read as one hand:
+   grey ink tones on rice paper, soft posterization, grain, and (for scenes) edges that melt into the paper.
+   Figures are cut out: the background is flood-filled from the border and only the largest shape is kept,
+   which also removes the stray seals the model likes to add. */
+const INK = [28, 26, 22], PAPER_RGB = [233, 227, 213];
+function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+function toneOf(l, g) {
+  let v = Math.min(1, Math.max(0, (Math.pow(l, 1.1) - .06) / .86));
+  const q = Math.round(v * 5) / 5; v = v * .4 + q * .6; v += (g - .5) * .09;
+  return Math.min(1, Math.max(0, v));
+}
+const fxCache = {};
+async function sceneFX(key, { feather = "soft" } = {}) {
+  const ck = key + feather; if (fxCache[ck]) return fxCache[ck];
+  const img = await loadImg(`img/${key}.webp`), sc = Math.min(1, 1100 / img.width), w = Math.round(img.width * sc), h = Math.round(img.height * sc);
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.drawImage(img, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h), p = d.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, l = (p[i] * .299 + p[i + 1] * .587 + p[i + 2] * .114) / 255, v = toneOf(l, Math.random());
+    for (let k = 0; k < 3; k++) p[i + k] = INK[k] + (PAPER_RGB[k] - INK[k]) * v;
+    let a = 255;
+    if (feather === "soft") { const ex = Math.min(x, w - 1 - x) / (w * .14), ey = Math.min(y, h - 1 - y) / (h * .16), e = Math.min(1, ex, ey); a = 255 * e * e * (3 - 2 * e) * (1 - .08 * Math.random()); }
+    else if (feather === "left") { const e = Math.min(1, Math.max(0, (x / w - .05) / .45)), ey = Math.min(1, Math.min(y, h - 1 - y) / (h * .12)); a = 255 * e * e * (3 - 2 * e) * ey; }
+    p[i + 3] = a;
+  }
+  g.putImageData(d, 0, 0);
+  const url = await new Promise(r => c.toBlob(b => r(URL.createObjectURL(b)), "image/png"));
+  return (fxCache[ck] = { canvas: c, url });
+}
+async function figureFX(key) {
+  if (fxCache[key]) return fxCache[key];
+  const img = await loadImg(`img/${key}.webp`), sc = Math.min(1, 640 / img.height), W = Math.round(img.width * sc), H = Math.round(img.height * sc);
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.drawImage(img, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H), p = d.data, N = W * H, L = new Float32Array(N);
+  for (let i = 0; i < N; i++) L[i] = (p[i * 4] * .299 + p[i * 4 + 1] * .587 + p[i * 4 + 2] * .114) / 255;
+  const bg = new Uint8Array(N), q = new Int32Array(N); let qh = 0, qt = 0;
+  const push = i => { if (!bg[i] && L[i] > .8) { bg[i] = 1; q[qt++] = i; } };
+  for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); } for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
+  while (qh < qt) { const i = q[qh++], x = i % W, y = (i / W) | 0; if (x > 0) push(i - 1); if (x < W - 1) push(i + 1); if (y > 0) push(i - W); if (y < H - 1) push(i + W); }
+  /* keep only the largest shape (drops seals and specks) */
+  const lab = new Int32Array(N); let best = 0, bestN = 0, cur = 0;
+  for (let s = 0; s < N; s++) {
+    if (bg[s] || lab[s]) continue; cur++; let n = 0; qh = qt = 0; q[qt++] = s; lab[s] = cur;
+    while (qh < qt) { const i = q[qh++]; n++; const x = i % W, y = (i / W) | 0; for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1]) if (j >= 0 && !bg[j] && !lab[j]) { lab[j] = cur; q[qt++] = j; } }
+    if (n > bestN) { bestN = n; best = cur; }
+  }
+  let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (let i = 0; i < N; i++) if (lab[i] === best) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1, full = document.createElement("canvas"), sil = document.createElement("canvas");
+  full.width = sil.width = cw; full.height = sil.height = ch;
+  const fg = full.getContext("2d"), sg = sil.getContext("2d"), fd = fg.createImageData(cw, ch), sd = sg.createImageData(cw, ch);
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+    const si = (y + y0) * W + (x + x0), o = (y * cw + x) * 4; if (lab[si] !== best) continue;
+    const v = toneOf(L[si], Math.random());
+    for (let k = 0; k < 3; k++) { fd.data[o + k] = INK[k] + (PAPER_RGB[k] - INK[k]) * (v * .96 + .04); sd.data[o + k] = INK[k]; }
+    fd.data[o + 3] = 255; sd.data[o + 3] = 245;
+  }
+  fg.putImageData(fd, 0, 0); sg.putImageData(sd, 0, 0);
+  const url = async cv => await new Promise(r => cv.toBlob(b => r(URL.createObjectURL(b)), "image/png"));
+  return (fxCache[key] = { full, sil, aspect: cw / ch, fullURL: await url(full), silURL: await url(sil) });
+}
+/* how much of each person you have heard: collected words / all their words */
+const TOTAL = {}; for (const id in SLIPS) TOTAL[SLIPS[id].src] = (TOTAL[SLIPS[id].src] || 0) + 1;
+const progress = who => TOTAL[who] ? S.pocket.filter(id => SLIPS[id].src === who).length / TOTAL[who] : 0;
+const figKey = id => `gn/fig-${id}`, boardFig = id => id === "dead" ? "gn/fig-takehiro" : figKey(id);
 
 /* ink on paper: white becomes transparent, ink stays. keep=1 keeps the painting's own colours (the gate's vermilion). */
 function inkMat(map, { opacity = 1, keep = 1, dropRed = 0, rep = 1, fog = true, lo = .48, hi = .82 } = {}) {
@@ -115,22 +180,16 @@ function updRain(dt) {
 /* ---------------- the grove: ink layers in depth ---------------- */
 const lanterns = {}; let fallLeaves, groveMist = [];
 const LPOS = { woodcutter: [-8.4, 3.6], priest: [-13.5, -6], policeman: [9.4, 4], mother: [14, -6.5], bandit: [-4.6, .4], wife: [4.8, .2], dead: [.6, -3] };
-function lanternTex(grey) {
-  return canvasTex(160, 260, (g, w, h) => {
-    const cx = w / 2, cy = 92;
-    if (!grey) { const r = g.createRadialGradient(cx, cy, 10, cx, cy, 80); r.addColorStop(0, "rgba(214,80,50,.55)"); r.addColorStop(1, "rgba(214,80,50,0)"); g.fillStyle = r; g.fillRect(0, 0, w, 190); }
-    g.strokeStyle = "#1c1a16"; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, 140); g.lineTo(cx, h - 4); g.stroke();
-    const body = g.createLinearGradient(cx - 34, 0, cx + 34, 0);
-    if (grey) { body.addColorStop(0, "#8f8a80"); body.addColorStop(.5, "#c9c2b3"); body.addColorStop(1, "#8f8a80"); }
-    else { body.addColorStop(0, "#9e2a1e"); body.addColorStop(.5, "#e0553b"); body.addColorStop(1, "#9e2a1e"); }
-    g.fillStyle = body; g.beginPath(); g.ellipse(cx, cy, 34, 44, 0, 0, 6.3); g.fill();
-    g.strokeStyle = "rgba(28,26,22,.55)"; g.lineWidth = 1.5;
-    for (const k of [-.6, -.2, .2, .6]) { g.beginPath(); g.ellipse(cx, cy, Math.abs(34 * k), 44, 0, 0, 6.3); g.stroke(); }
-    g.fillStyle = "#1c1a16"; g.fillRect(cx - 20, cy - 52, 40, 9); g.fillRect(cx - 20, cy + 43, 40, 9);
-    g.lineWidth = 2.5; g.strokeStyle = "#1c1a16"; g.beginPath(); g.ellipse(cx, cy, 34, 44, 0, 0, 6.3); g.stroke();
+/* a kneeling figure: a black silhouette that fills in as you collect that person's words */
+function figureMat() {
+  return new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { full: { value: null }, sil: { value: null }, reveal: { value: 0 }, lift: { value: 0 } }]),
+    vertexShader: "varying vec2 vUv;\n#include <fog_pars_vertex>\nvoid main(){ vUv=uv; vec4 mvPosition=modelViewMatrix*vec4(position,1.0); gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}",
+    fragmentShader: "uniform sampler2D full; uniform sampler2D sil; uniform float reveal; uniform float lift; varying vec2 vUv;\n#include <fog_pars_fragment>\nvoid main(){ vec4 f=texture2D(full,vUv); vec4 s=texture2D(sil,vUv); float a=max(f.a,s.a); if(a<.02) discard; vec3 col=mix(s.rgb, f.rgb, reveal); col=mix(col, vec3(.91,.89,.84), lift*.18); gl_FragColor=vec4(col,a);\n#include <colorspace_fragment>\n#include <fog_fragment>\n}",
+    transparent: true, depthWrite: false, fog: true
   });
 }
-const LANTERN_RED = lanternTex(false), LANTERN_GREY = lanternTex(true);
+const shadowTex = canvasTex(128, 64, (g, w, h) => { const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); r.addColorStop(0, "rgba(28,26,22,.45)"); r.addColorStop(1, "rgba(28,26,22,0)"); g.fillStyle = r; g.fillRect(0, 0, w, h); });
 function buildGrove() {
   const g = new THREE.Group(); g.position.copy(GROVE);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshBasicMaterial({ color: 0xd9d1be })); ground.rotation.x = -Math.PI / 2; g.add(ground);
@@ -163,11 +222,17 @@ function buildGrove() {
   for (const id in LPOS) {
     const sp = D.SPEAKERS[id], party = sp.group === "party", [x, z] = LPOS[id];
     const L = new THREE.Group(); L.position.set(x, 0, z);
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: LANTERN_RED, transparent: true, depthWrite: false }));
-    const sc = party ? 1.25 : 1; sprite.scale.set(1.6 * sc, 2.6 * sc, 1); sprite.position.y = 1.3 * sc + .05; L.add(sprite);
-    const label = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false })); label.position.y = 2.95 * sc + .2; L.add(label);
-    sprite.userData.id = label.userData.id = id; g.add(L);
-    lanterns[id] = { group: L, sprite, label, party, sc, phase: Math.random() * 6 };
+    const h = party ? 3.0 : 2.5, mat = figureMat();
+    const fig = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); fig.visible = false; L.add(fig);
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .02; L.add(shadow);
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false })); label.position.y = h + .45; L.add(label);
+    fig.userData.id = label.userData.id = id; g.add(L);
+    lanterns[id] = { group: L, sprite: fig, mat, label, party, h, phase: Math.random() * 6, reveal: 0 };
+    figureFX(figKey(id)).then(F => {
+      const tf = new THREE.CanvasTexture(F.full), ts = new THREE.CanvasTexture(F.sil); tf.colorSpace = ts.colorSpace = THREE.SRGBColorSpace;
+      mat.uniforms.full.value = tf; mat.uniforms.sil.value = ts;
+      fig.scale.set(h * F.aspect, h, 1); fig.position.y = h / 2 - .05; fig.visible = true;
+    }).catch(() => { });
   }
   scene.add(g); return g;
 }
@@ -303,7 +368,7 @@ function toast(html, red) { const d = document.createElement("div"); if (red) d.
 /* ---------------- dialogue ---------------- */
 let typing = null, onNext = null;
 function say(plate, sub, line, meta, next, face) {
-  const d = $("#dialog"); d.hidden = false;
+  const d = $("#dialog"); d.hidden = false; d.classList.toggle("side", S.mode === "visit");
   $("#plate").innerHTML = `<b>${plate}</b>${sub ? `<small>${sub}</small>` : ""}`;
   const f = $("#face"); if (face) { f.hidden = false; f.style.backgroundImage = `url(${face})`; } else f.hidden = true;
   $("#meta").textContent = meta || ""; $("#more").style.visibility = "hidden";
@@ -360,7 +425,7 @@ function renderBoard() {
   for (const id in D.CAST) {
     const c = D.CAST[id], sp = D.SPEAKERS[id], heard = S.opened.includes(id);
     html += `<div class="node ${id === "dead" ? "dead" : ""} ${heard ? "heard" : "unheard"}" data-node="${id}" style="left:${c.x}%;top:${boardY(c.y)}%">
-      <div class="pic" style="background-image:url(${portrait(id)})"></div><div class="nm">${t(sp.name)}</div><div class="rl">${t(c.role)}${c.voice ? " · " + t(c.voice) : ""}</div>
+      <div class="pic" data-fig="${id}"><img class="s" alt=""><img class="f" alt="" style="opacity:${Math.pow(progress(id), .8).toFixed(2)}"></div><div class="nm">${t(sp.name)}</div><div class="rl">${t(c.role)}${c.voice ? " · " + t(c.voice) : ""}</div>
       <span class="st">${heard ? t(TXT.heard) : t(TXT.unheard)}</span></div><div class="cluster" data-cl="${id}"></div>`;
   }
   html += `<div class="youNode"><div class="cluster" data-cl="frame" style="position:static;transform:none;margin:0 auto 4px"></div>${t(TXT.you)}</div>`;
@@ -373,6 +438,7 @@ function renderBoard() {
       <button class="qbtn solid" id="qNext" type="button">${S.q === 7 ? t(D.UI.handIn) : t(D.UI.next)}</button></div></div>`;
   }
   b.innerHTML = html; wireContraList();
+  b.querySelectorAll(".pic[data-fig]").forEach(p => figureFX(boardFig(p.dataset.fig)).then(F => { p.querySelector(".s").src = F.silURL; p.querySelector(".f").src = F.fullURL; setTimeout(layoutBoard, 0); }).catch(() => { }));
   const contraIds = new Set(D.CONTRA.flatMap(c => { const got = c.ids.filter(has); return got.length >= 2 ? got : []; }));
   S.pocket.forEach((id, i) => {
     const s = SLIPS[id], box = b.querySelector(`[data-cl="${s.src}"]`); if (!box) return;
@@ -456,8 +522,9 @@ function toBrief() {
 function renderBrief() {
   const b = $("#brief"); b.hidden = false; const n = D.BRIEF.length, end = S.brief >= n, P = end ? null : D.BRIEF[S.brief];
   b.innerHTML = `<div class="head"><b>${t(TXT.briefHead)}</b><small>${t(TXT.briefSub)}</small></div>
-    <div><div class="frame"><div style="background-image:url(img/ink/${end ? "tower" : P.img}.webp)"></div></div><div class="cap">${end ? t(D.BRIEF_END) : t(P)}</div></div>
+    <div class="frame"><div id="bImg"></div></div><div><div class="cap">${end ? t(D.BRIEF_END) : t(P)}</div></div>
     <div class="foot"><span class="dots">${Array.from({ length: n + 1 }, (_, i) => `<i class="${i === S.brief ? "on" : ""}"></i>`).join("")}</span><button class="gbtn red" id="bNext" type="button">${t(TXT.next)}</button></div>`;
+  sceneFX(end ? "ink/tower" : `gn/${P.img}`, { feather: "soft" }).then(F => { const el = $("#bImg"); if (el) el.style.backgroundImage = `url(${F.url})`; }).catch(() => { });
   $("#bNext").onclick = () => { sfx("page"); if (end) { b.hidden = true; S.mode = "intro"; $("#boardBtn").hidden = false; hud(); openBoard("intro"); } else { S.brief++; renderBrief(); } };
 }
 function toGrove() {
@@ -469,23 +536,30 @@ function toGrove() {
 function hub() {
   S.mode = "hub"; S.visit = null; hideDialog(); setChapter("voices"); setPlace("grove"); setHint(t(TXT.hubHint)); ambience("grove");
   camTo(GROVE.clone().add(V(0, 3.4, 16.5)), GROVE.clone().add(V(0, 3.2, -4)), false, .8);
-  for (const id in lanterns) { const L = lanterns[id]; L.group.visible = true; L.seen = S.opened.includes(id); L.sprite.material.map = L.seen ? LANTERN_GREY : LANTERN_RED; }
+  for (const id in lanterns) lanterns[id].group.visible = true;
+  hideMemory();
   setAction([{ label: `${t(TXT.piece)} · ${S.opened.length}/7`, cls: "red", fn: truth }]); canvas.style.cursor = "grab";
 }
+/* walking up to someone: the camera frames them on the left, their memory bleeds in from the right */
 function visit(id) {
   S.mode = "visit"; S.visit = id; S.line = 0; if (!S.opened.includes(id)) S.opened.push(id);
   setHint(""); setAction([{ label: t(TXT.leave), cls: "ghost", fn: leave }], true); sfx("page");
   const L = lanterns[id], wp = L.group.getWorldPosition(V(0, 0, 0)); rig.dYaw = rig.dPitch = rig.tYaw = rig.tPitch = 0;
-  camTo(wp.clone().add(V(0, 2.6, 5.6)), wp.clone().add(V(0, 2.75, 0)), false, 1.3);
-  tween(.5, p => L.group.scale.setScalar(1 - p * .999), () => { L.group.visible = false; L.group.scale.setScalar(1); });
-  setTimeout(() => showScroll(sceneImg(id), wp.clone().add(V(0, 3.15, .2))), still ? 0 : 450);
-  setTimeout(sayLine, still ? 0 : 1300);
+  for (const k in lanterns) lanterns[k].group.visible = k === id;
+  camTo(wp.clone().add(V(1.9, L.h * .62, 4.4)), wp.clone().add(V(1.9, L.h * .5, 0)), false, 1.2);
+  showMemory(`gn/mem-${id}`);
+  setTimeout(sayLine, still ? 0 : 1100);
 }
 function sayLine() {
   if (S.mode !== "visit") return; const id = S.visit, sp = D.SPEAKERS[id], lines = t(D.STATEMENTS[id]);
-  say(t(sp.name), t(D.CAST[id].role), lines[S.line], `${S.line + 1} / ${lines.length} · ${t(TXT.visitMeta)}`, () => { if (S.line < lines.length - 1) { S.line++; sayLine(); } else leave(); }, portrait(id));
+  say(t(sp.name), t(D.CAST[id].role), lines[S.line], `${S.line + 1} / ${lines.length} · ${t(TXT.visitMeta)}`, () => { if (S.line < lines.length - 1) { S.line++; sayLine(); } else leave(); });
 }
-function leave() { hideDialog(); hideScroll(); hub(); }
+function leave() { hideDialog(); hub(); }
+function showMemory(key) {
+  const m = $("#memory"); m.classList.remove("on");
+  sceneFX(key, { feather: "left" }).then(F => { if (S.mode !== "visit") return; m.style.backgroundImage = `url(${F.url})`; void m.offsetWidth; m.classList.add("on"); }).catch(() => { });
+}
+function hideMemory() { $("#memory").classList.remove("on"); }
 function truth() { S.mode = "truth"; S.q = 0; setChapter("truth"); setHint(""); setAction([]); openBoard("truth"); }
 
 /* ---------------- reading the player ---------------- */
@@ -535,7 +609,7 @@ function renderResult() {
   const eggs = []; if (has("arrows20") && has("arrows17")) eggs.push(t(D.UI.arrows)); if (ans.q8 === "someone" && has("nosword")) eggs.push(t(D.UI.firstIn));
   const combo = `u-${ans.q1}-${ans.q2}`, endImg = { bandit: "end-vanished", wife: "end-survived", dead: "end-fled" }[ans.q6];
   const box = $("#result"); box.hidden = false;
-  box.innerHTML = `<div class="inner"><div class="portrait" id="portrait" style="background-image:url(img/ink/type-${R.type}.webp)"></div>
+  box.innerHTML = `<div class="inner"><div class="portrait" id="portrait" data-k="gn/type-${R.type}"></div>
     <div><div class="rtype"><b>${R.type}</b><i>${lang === "zh" ? "你的类型" : "藪の中"}</i></div><div class="rname">${T[0]}</div><p class="rdesc">${T[1]}</p>
       <div class="stat"><h4>${t(D.UI.match)}</h4>${ranked.map(([k, p]) => `<div class="mrow"><span>${nm(k)}</span><div class="b"><i data-w="${p}"></i></div><span>${p}%</span></div>`).join("")}<p class="line">${mline}</p></div>
       <div class="stat"><h4>${t(D.UI.madeOf)}</h4><div class="vbar">${Object.entries(v).map(([k, n]) => `<i style="width:${n / total * 100}%;background:${D.SPEAKERS[k].color}"></i>`).join("")}</div>
@@ -543,9 +617,10 @@ function renderResult() {
         <p class="line" style="font-size:15px;color:var(--ink-2)">${fill(t(D.UI.partyWitness), { p: Math.round(party / pw * 100), w: Math.round(wit / pw * 100) })}</p></div>
       ${eggs.map(x => `<p class="egg">${x}</p>`).join("")}</div>
     <div class="narr"><div><h3>${t(D.UI.yourUniverse)}</h3><p>${narrative(ans).map(([, s]) => `<span>${s}</span>`).join("")}</p><div class="note">${t(D.UI.numberNote)}</div></div>
-      <div class="pics"><div style="background-image:url(img/ink/${UIMG.has(combo) ? combo : "brief-objects"}.webp)"></div><div style="background-image:url(img/ink/${endImg || "brief-missing"}.webp)"></div></div></div>
+      <div class="pics"><div data-k="gn/${UIMG.has(combo) ? combo : "brief-objects"}"></div><div data-k="gn/${endImg || "brief-missing"}"></div></div></div>
     <div class="cta"><button class="gbtn red" id="toMulti" type="button">${t(TXT.toMulti)}</button><button class="gbtn ghost" id="again" type="button">${t(TXT.again)}</button></div></div>`;
   box.scrollTop = 0;
+  box.querySelectorAll("[data-k]").forEach(el => sceneFX(el.dataset.k, { feather: "soft" }).then(F => el.style.backgroundImage = `url(${F.url})`).catch(() => { }));
   const por = $("#portrait"); if (still) por.style.setProperty("--m", "100%"); else { const st = performance.now(); const step = now => { const mm = Math.min(100, (now - st) / 18); por.style.setProperty("--m", mm + "%"); if (mm < 100) requestAnimationFrame(step); }; requestAnimationFrame(step); setTimeout(() => por.style.setProperty("--m", "100%"), 2200); }
   setTimeout(() => box.querySelectorAll(".mrow i").forEach(i => i.style.width = i.dataset.w + "%"), 200);
   $("#toMulti").onclick = () => fadeOut(() => { box.hidden = true; multiverse(); });
@@ -624,10 +699,11 @@ function loop(now) {
     if (fallLeaves) { const l = fallLeaves.geometry.attributes.position; for (let i = 0; i < l.count; i++) { let y = l.getY(i) - dt * (.5 + (i % 5) * .15); if (y < 0) y = 16; l.setY(i, y); l.setX(i, l.getX(i) + Math.sin(clock + i) * dt * .3); } l.needsUpdate = true; }
   }
   for (const id in lanterns) {
-    const L = lanterns[id], hot = hovered === id && S.mode === "hub";
-    const s = (hot ? 1.15 : 1) * L.sc * (1 + Math.sin(clock * 2 + L.phase) * .02); L.sprite.scale.set(1.6 * s, 2.6 * s, 1);
+    const L = lanterns[id], hot = hovered === id && S.mode === "hub", target = Math.pow(progress(id), .8);
+    L.reveal += (target - L.reveal) * Math.min(1, dt * 2.2); L.mat.uniforms.reveal.value = L.reveal;
+    const lt = L.mat.uniforms.lift; lt.value += ((hot ? 1 : 0) - lt.value) * Math.min(1, dt * 8);
     if (L.labelBase) L.label.scale.copy(L.labelBase).multiplyScalar(hot ? 1.12 : 1);
-    L.group.position.y = Math.sin(clock * 1.1 + L.phase) * .05;
+    L.group.scale.setScalar(1 + lt.value * .04);
   }
   updMulti(); updCam(dt); updHover(); renderer.render(scene, camera); requestAnimationFrame(loop);
 }
