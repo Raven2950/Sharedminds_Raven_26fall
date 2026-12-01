@@ -57,6 +57,7 @@ async function sample(src, { maxPts, w, cut = .86, depth = .2, every = 1 }) {
     if (r > gg + 40 && r > b + 40) continue; /* skip the red seals */
     const l = (r * .299 + gg * .587 + b * .114) / 255; if (l > cut) continue;
     const dark = 1 - l / cut; if (Math.random() > .25 + dark * .9) continue;
+    const ex = Math.min(x, W - 1 - x) / (W * .18), ey = Math.min(y, H - 1 - y) / (H * .18), edge = Math.min(1, ex, ey); if (Math.random() > edge * edge) continue; /* thin out towards the edges so pictures melt into the paper */
     cand.push([x, y, dark]);
   }
   for (let i = cand.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [cand[i], cand[j]] = [cand[j], cand[i]]; }
