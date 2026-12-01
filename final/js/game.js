@@ -1,5 +1,5 @@
 /* Whose Voice? — ink version. three.js world built from ink-painted layers on rice paper.
-   Text and rules: data.js (window.WV). Pictures: img/ink/ (backgrounds) and img/gn/ (figures and scenes), all run through one ink filter. */
+   Text and rules: data.js (window.WV). Pictures: img/ink/ (backgrounds) and img/wash/ (figures and scenes), all run through one ink filter. */
 import * as THREE from "three";
 
 const D = window.WV, $ = s => document.querySelector(s);
@@ -78,7 +78,7 @@ const INK = [28, 26, 22], PAPER_RGB = [233, 227, 213];
 function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
 function toneOf(l, g) {
   let v = Math.min(1, Math.max(0, (Math.pow(l, 1.1) - .06) / .86));
-  const q = Math.round(v * 5) / 5; v = v * .4 + q * .6; v += (g - .5) * .09;
+  const q = Math.round(v * 6) / 6; v = v * .75 + q * .25; v += (g - .5) * .06;
   return Math.min(1, Math.max(0, v));
 }
 const fxCache = {};
@@ -105,24 +105,41 @@ async function figureFX(key) {
   const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.drawImage(img, 0, 0, W, H);
   const d = g.getImageData(0, 0, W, H), p = d.data, N = W * H, L = new Float32Array(N);
   for (let i = 0; i < N; i++) L[i] = (p[i * 4] * .299 + p[i * 4 + 1] * .587 + p[i * 4 + 2] * .114) / 255;
-  const bg = new Uint8Array(N), q = new Int32Array(N); let qh = 0, qt = 0;
-  const push = i => { if (!bg[i] && L[i] > .8) { bg[i] = 1; q[qt++] = i; } };
+  /* ink wash leaves outlines open, so thicken the ink before filling the background, then shrink back */
+  /* square dilation by R: a pixel is set if any source pixel lies within R of it (rows, then columns) */
+  const R = 7, dilate = (src, out) => {
+    const tmp = new Uint8Array(N);
+    for (let y = 0; y < H; y++) {
+      let last = -1e9; for (let x = 0; x < W; x++) { if (src[y * W + x]) last = x; if (x - last <= R) tmp[y * W + x] = 1; }
+      last = 1e9; for (let x = W - 1; x >= 0; x--) { if (src[y * W + x]) last = x; if (last - x <= R) tmp[y * W + x] = 1; }
+    }
+    for (let x = 0; x < W; x++) {
+      let last = -1e9; for (let y = 0; y < H; y++) { if (tmp[y * W + x]) last = y; if (y - last <= R) out[y * W + x] = 1; }
+      last = 1e9; for (let y = H - 1; y >= 0; y--) { if (tmp[y * W + x]) last = y; if (last - y <= R) out[y * W + x] = 1; }
+    }
+  };
+  const dark = new Uint8Array(N); for (let i = 0; i < N; i++) dark[i] = L[i] < .86 ? 1 : 0;
+  const thick = new Uint8Array(N); dilate(dark, thick);
+  const bg0 = new Uint8Array(N), q = new Int32Array(N); let qh = 0, qt = 0;
+  const push = i => { if (!bg0[i] && !thick[i]) { bg0[i] = 1; q[qt++] = i; } };
   for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); } for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
   while (qh < qt) { const i = q[qh++], x = i % W, y = (i / W) | 0; if (x > 0) push(i - 1); if (x < W - 1) push(i + 1); if (y > 0) push(i - W); if (y < H - 1) push(i + W); }
+  const bg = new Uint8Array(N); dilate(bg0, bg);
   /* keep only the largest shape (drops seals and specks) */
-  const lab = new Int32Array(N); let best = 0, bestN = 0, cur = 0;
+  const lab = new Int32Array(N), sizes = []; let best = 0, bestN = 0, cur = 0;
   for (let s = 0; s < N; s++) {
     if (bg[s] || lab[s]) continue; cur++; let n = 0; qh = qt = 0; q[qt++] = s; lab[s] = cur;
     while (qh < qt) { const i = q[qh++]; n++; const x = i % W, y = (i / W) | 0; for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1]) if (j >= 0 && !bg[j] && !lab[j]) { lab[j] = cur; q[qt++] = j; } }
-    if (n > bestN) { bestN = n; best = cur; }
+    sizes[cur] = n; if (n > bestN) { bestN = n; best = cur; }
   }
+  const keep = new Uint8Array(cur + 1); for (let k = 1; k <= cur; k++) if (sizes[k] > bestN * .03) keep[k] = 1;
   let x0 = W, y0 = H, x1 = 0, y1 = 0;
-  for (let i = 0; i < N; i++) if (lab[i] === best) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  for (let i = 0; i < N; i++) if (keep[lab[i]]) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   const cw = x1 - x0 + 1, ch = y1 - y0 + 1, full = document.createElement("canvas"), sil = document.createElement("canvas");
   full.width = sil.width = cw; full.height = sil.height = ch;
   const fg = full.getContext("2d"), sg = sil.getContext("2d"), fd = fg.createImageData(cw, ch), sd = sg.createImageData(cw, ch);
   for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
-    const si = (y + y0) * W + (x + x0), o = (y * cw + x) * 4; if (lab[si] !== best) continue;
+    const si = (y + y0) * W + (x + x0), o = (y * cw + x) * 4; if (!keep[lab[si]]) continue;
     const v = toneOf(L[si], Math.random());
     for (let k = 0; k < 3; k++) { fd.data[o + k] = INK[k] + (PAPER_RGB[k] - INK[k]) * (v * .96 + .04); sd.data[o + k] = INK[k]; }
     fd.data[o + 3] = 255; sd.data[o + 3] = 245;
@@ -134,7 +151,7 @@ async function figureFX(key) {
 /* how much of each person you have heard: collected words / all their words */
 const TOTAL = {}; for (const id in SLIPS) TOTAL[SLIPS[id].src] = (TOTAL[SLIPS[id].src] || 0) + 1;
 const progress = who => TOTAL[who] ? S.pocket.filter(id => SLIPS[id].src === who).length / TOTAL[who] : 0;
-const figKey = id => `gn/fig-${id}`, boardFig = id => id === "dead" ? "gn/fig-takehiro" : figKey(id);
+const figKey = id => `wash/fig-${id}`, boardFig = id => id === "dead" ? "wash/fig-takehiro" : figKey(id);
 
 /* ink on paper: white becomes transparent, ink stays. keep=1 keeps the painting's own colours (the gate's vermilion). */
 function inkMat(map, { opacity = 1, keep = 1, dropRed = 0, rep = 1, fog = true, lo = .48, hi = .82 } = {}) {
@@ -211,7 +228,6 @@ function buildGrove() {
   for (const [x, z, flip] of [[-15, 8, 1], [16, 7.5, -1], [-21, 2, -1], [22, 1, 1]]) {
     const m = new THREE.Mesh(plane, inkMat(kinds[1], { keep: 0, dropRed: 1 })); m.scale.set(flip * 2.1, 2.1, 1); m.position.set(x, 16, z); g.add(m);
   }
-  const cedar = new THREE.Mesh(new THREE.PlaneGeometry(13, 23), inkMat(tex("ink/cedar"), { keep: 0, dropRed: 1 })); cedar.position.set(-1.5, 11.2, -8); g.add(cedar);
   for (let i = 0; i < 9; i++) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(34, 6), new THREE.MeshBasicMaterial({ map: softTex, transparent: true, opacity: .5, depthWrite: false })); m.position.set((Math.random() - .5) * 50, 1 + Math.random() * 4, -30 + i * 4); g.add(m); groveMist.push({ m, v: .2 + Math.random() * .3 });
   }
@@ -225,9 +241,10 @@ function buildGrove() {
     const h = party ? 3.0 : 2.5, mat = figureMat();
     const fig = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); fig.visible = false; L.add(fig);
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .02; L.add(shadow);
+    const veil = new THREE.Mesh(new THREE.PlaneGeometry(16, 11), new THREE.MeshBasicMaterial({ map: softTex, color: 0xe9e3d5, transparent: true, opacity: 0, depthWrite: false, fog: false })); veil.position.set(0, h * .55, -1.2); veil.renderOrder = -1; L.add(veil);
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false })); label.position.y = h + .45; L.add(label);
     fig.userData.id = label.userData.id = id; g.add(L);
-    lanterns[id] = { group: L, sprite: fig, mat, label, party, h, phase: Math.random() * 6, reveal: 0 };
+    lanterns[id] = { group: L, sprite: fig, mat, label, veil, party, h, phase: Math.random() * 6, reveal: 0 };
     figureFX(figKey(id)).then(F => {
       const tf = new THREE.CanvasTexture(F.full), ts = new THREE.CanvasTexture(F.sil); tf.colorSpace = ts.colorSpace = THREE.SRGBColorSpace;
       mat.uniforms.full.value = tf; mat.uniforms.sil.value = ts;
@@ -237,7 +254,7 @@ function buildGrove() {
   scene.add(g); return g;
 }
 function labelTex(text, party) {
-  const fam = lang === "zh" ? "Ma Shan Zheng" : "Cormorant Garamond", px = party ? 84 : 66, weight = lang === "zh" ? 400 : 700;
+  const fam = lang === "zh" ? "Ma Shan Zheng" : "Shippori Mincho", px = party ? 84 : 66, weight = lang === "zh" ? 400 : 700;
   const c = document.createElement("canvas"), g = c.getContext("2d"); g.font = `${weight} ${px}px "${fam}"`; const w = Math.ceil(g.measureText(text).width) + 60;
   c.width = w; c.height = px + 44; g.font = `${weight} ${px}px "${fam}"`; g.textAlign = "center"; g.textBaseline = "middle";
   g.lineWidth = 12; g.strokeStyle = "rgba(233,227,213,.9)"; g.strokeText(text, w / 2, c.height / 2);
@@ -289,11 +306,11 @@ addEventListener("pointermove", e => {
   if (drag) {
     drag.moved += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0);
     if (lookable()) { rig.dYaw = Math.max(-.6, Math.min(.6, drag.yaw - (e.clientX - drag.x) * .0035)); rig.dPitch = Math.max(-.2, Math.min(.25, drag.pitch + (e.clientY - drag.y) * .003)); }
-    if (S.mode === "multi") multiZ = Math.max(multiMin, Math.min(multiMax, multiZ + (e.movementY || 0) * .03));
+    if (S.mode === "multi") { multiZ = Math.max(multiMin, Math.min(multiMax, multiZ + (e.movementY || 0) * .03)); multiInput = performance.now(); }
   }
   if (lookable()) { rig.tYaw = rig.dYaw - mouse.x * .05; rig.tPitch = rig.dPitch + mouse.y * .025; } else rig.tYaw = rig.tPitch = 0;
 });
-addEventListener("wheel", e => { if (S.mode === "multi") multiZ = Math.max(multiMin, Math.min(multiMax, multiZ - e.deltaY * .012)); }, { passive: true });
+addEventListener("wheel", e => { if (S.mode === "multi") { multiZ = Math.max(multiMin, Math.min(multiMax, multiZ - e.deltaY * .012)); multiInput = performance.now(); } }, { passive: true });
 function targets() { if (S.mode === "hub") return Object.values(lanterns).flatMap(L => [L.sprite, L.label]); if (S.mode === "multi") return multiCards.map(c => c.mesh); return []; }
 function updHover() {
   const tg = targets(); let id = null;
@@ -302,7 +319,7 @@ function updHover() {
 }
 function click() {
   if (S.mode === "hub" && hovered && lanterns[hovered]) visit(hovered);
-  else if (S.mode === "multi" && hovered != null) { const c = multiCards.find(c => c.mesh.userData.id === hovered); if (c) multiZ = c.z + 3.2; }
+  else if (S.mode === "multi" && hovered != null) { const c = multiCards.find(c => c.mesh.userData.id === hovered); if (c) { multiZ = c.z + 3.4; multiInput = 0; } }
 }
 
 /* ---------------- sound ---------------- */
@@ -377,7 +394,7 @@ function say(plate, sub, line, meta, next, face) {
   for (const m of line.matchAll(SLIP_RE)) { add(line.slice(last, m.index), txt); const b = document.createElement("button"); b.type = "button"; b.className = "grab" + (has(m[1]) ? " got" : ""); b.dataset.id = m[1]; b.onclick = ev => { ev.stopPropagation(); pick(b); }; add(m[2], b); txt.append(b); last = m.index + m[0].length; }
   add(line.slice(last), txt);
   clearInterval(typing); let i = 0;
-  const finish = () => { clearInterval(typing); typing = null; chars.forEach(c => c.classList.add("on")); $("#more").style.visibility = "visible"; };
+  const finish = () => { clearInterval(typing); typing = null; chars.forEach(c => c.classList.add("on")); $("#more").style.visibility = "visible"; txt.querySelectorAll(".grab").forEach((b, k) => setTimeout(() => { b.classList.add("mark"); if (!b.classList.contains("got")) sfx("tick"); }, still ? 0 : 220 + k * 280)); };
   if (still) finish(); else typing = setInterval(() => { if (i >= chars.length) return finish(); chars[i++].classList.add("on"); if (i % 3 === 0) sfx("tick"); }, lang === "zh" ? 45 : 22);
   onNext = () => { if (typing) { finish(); return; } next && next(); };
 }
@@ -524,7 +541,7 @@ function renderBrief() {
   b.innerHTML = `<div class="head"><b>${t(TXT.briefHead)}</b><small>${t(TXT.briefSub)}</small></div>
     <div class="frame"><div id="bImg"></div></div><div><div class="cap">${end ? t(D.BRIEF_END) : t(P)}</div></div>
     <div class="foot"><span class="dots">${Array.from({ length: n + 1 }, (_, i) => `<i class="${i === S.brief ? "on" : ""}"></i>`).join("")}</span><button class="gbtn red" id="bNext" type="button">${t(TXT.next)}</button></div>`;
-  sceneFX(end ? "ink/tower" : `gn/${P.img}`, { feather: "soft" }).then(F => { const el = $("#bImg"); if (el) el.style.backgroundImage = `url(${F.url})`; }).catch(() => { });
+  sceneFX(end ? "ink/tower" : `wash/${P.img}`, { feather: "soft" }).then(F => { const el = $("#bImg"); if (el) el.style.backgroundImage = `url(${F.url})`; }).catch(() => { });
   $("#bNext").onclick = () => { sfx("page"); if (end) { b.hidden = true; S.mode = "intro"; $("#boardBtn").hidden = false; hud(); openBoard("intro"); } else { S.brief++; renderBrief(); } };
 }
 function toGrove() {
@@ -547,7 +564,7 @@ function visit(id) {
   const L = lanterns[id], wp = L.group.getWorldPosition(V(0, 0, 0)); rig.dYaw = rig.dPitch = rig.tYaw = rig.tPitch = 0;
   for (const k in lanterns) lanterns[k].group.visible = k === id;
   camTo(wp.clone().add(V(1.9, L.h * .62, 4.4)), wp.clone().add(V(1.9, L.h * .5, 0)), false, 1.2);
-  showMemory(`gn/mem-${id}`);
+  showMemory(`wash/mem-${id}`);
   setTimeout(sayLine, still ? 0 : 1100);
 }
 function sayLine() {
@@ -582,8 +599,25 @@ function score(ans) {
   if (has("arrows20") && has("arrows17")) s++;
   const q1side = ans.q1 ? D.SPEAKERS[credited(D.QUESTIONS[0], ans.q1)].side : "I";
   const EI = e > i ? "E" : e < i ? "I" : q1side, SN = s > n ? "S" : s < n ? "N" : (ans.q2 == null ? "N" : "S"), TF = th > fe ? "T" : th < fe ? "F" : (ans.q4 != null ? "F" : "T");
-  const answered = 8 - blanks, top = Math.max(0, ...Object.values(bySrc)), share = answered ? top / answered : 0;
-  return EI + SN + TF + ((blanks >= 3 || ans.q1 === "someone" || share < .5) ? "P" : (blanks <= 1 && share >= .6) ? "J" : (S.opened.length >= 7 ? "P" : "J"));
+  const answered = 8 - blanks, topEntry = Object.entries(bySrc).sort((a, b) => b[1] - a[1])[0], top = topEntry ? topEntry[1] : 0, share = answered ? top / answered : 0;
+  const JP = (blanks >= 3 || ans.q1 === "someone" || share < .5) ? "P" : (blanks <= 1 && share >= .6) ? "J" : (S.opened.length >= 7 ? "P" : "J");
+  return { type: EI + SN + TF + JP, d: { e, i, s, n, th, fe, blanks, share, topWho: topEntry ? topEntry[0] : null, EI, SN, TF, JP } };
+}
+/* why each letter: written from the player's own answers */
+function explain(ans, d) {
+  const nm = k => t(D.SPEAKERS[k].name), lab = q => { const Q = D.QUESTIONS.find(x => x.id === q), o = Q && Q.options.find(x => x.id === ans[q]); return o ? t(o.label).split(/[：:]/)[0] : null; };
+  const zh = lang === "zh", out = [];
+  if (d.EI === "E") out.push(["E", zh ? `你更相信当众说出口的话：你的回答里有 ${d.e} 处来自公堂上的陈述，只有 ${d.i} 处来自私下的忏悔或亡魂。` : `You trusted what was said out loud: ${d.e} of your answers come from statements made before the magistrate, only ${d.i} from private confessions or the dead.`]);
+  else out.push(["I", zh ? `你更相信私下说的话：你的回答里有 ${d.i} 处来自真砂在寺里的忏悔或武弘借巫女说的话，只有 ${d.e} 处来自公堂。` : `You trusted what was said in private: ${d.i} of your answers come from Masago's confession or Takehiro through the medium, only ${d.e} from the court.`]);
+  if (d.SN === "S") out.push(["S", zh ? `你靠东西下判断：${d.s} 处落在刀、绳子、伤口这些看得见的东西上，${d.n} 处落在感受或未知上。` : `You judged by things: ${d.s} points rest on the blade, the rope, the wound; ${d.n} on feelings or the unknown.`]);
+  else out.push(["N", zh ? `你靠看不见的东西下判断：${d.n} 处落在羞耻、轻蔑、嫉妒或“不知道”上，只有 ${d.s} 处落在物证上。` : `You judged by what can't be seen: ${d.n} points rest on shame, contempt, jealousy or not knowing; only ${d.s} on evidence.`]);
+  const why = lab("q7");
+  if (d.TF === "F") out.push(["F", zh ? `你认为这一切是因为一种感受${why ? `：你选了“${why}”` : ""}。` : `You think it happened because of a feeling${why ? `: you chose “${why}”` : ""}.`]);
+  else out.push(["T", zh ? `你认为这一切有一个原因${why ? `：你选了“${why}”` : ""}，而不是谁的情绪。` : `You think it had a cause${why ? `: you chose “${why}”` : ""}, not someone's mood.`]);
+  const pct = Math.round(d.share * 100);
+  if (d.JP === "J") out.push(["J", zh ? `你几乎只信了一个人：${d.topWho ? nm(d.topWho) : "同一个人"}的说法占了你答案的 ${pct}%，你只留了 ${d.blanks} 个“不知道”。` : `You mostly believed one person: ${d.topWho ? nm(d.topWho) : "one voice"} makes up ${pct}% of your answers, and you left only ${d.blanks} blank.`]);
+  else out.push(["P", zh ? (ans.q1 === "someone" ? `你把凶手留给了“另一个人”，没有把案子结上。` : d.blanks >= 3 ? `你留了 ${d.blanks} 个“不知道”，没有急着把案子结上。` : `你把好几个人的说法拼在一起：说得最多的${d.topWho ? nm(d.topWho) : ""}也只占 ${pct}%。`) : (ans.q1 === "someone" ? `You left the killer as “someone else” and didn't close the case.` : d.blanks >= 3 ? `You left ${d.blanks} answers as “I don't know” and didn't rush to close the case.` : `You stitched several voices together: even the one you used most, ${d.topWho ? nm(d.topWho) : ""}, is only ${pct}%.`)]);
+  return out;
 }
 function matches(ans) { const out = {}; for (const who in D.CLAIMS) { const c = D.CLAIMS[who]; let hit = 0, tot = 0; for (const q in c) { tot++; const a = ans[q]; if (a != null && (Array.isArray(c[q]) ? c[q].includes(a) : c[q] === a)) hit++; } out[who] = Math.round(hit / tot * 100); } return out; }
 function voices(ans) { const c = {}; for (const Q of D.QUESTIONS) { const a = ans[Q.id]; if (a == null) continue; const who = credited(Q, a); if (who) c[who] = (c[who] || 0) + 1; } return c; }
@@ -597,7 +631,7 @@ const UIMG = new Set(["u-bandit-sword", "u-bandit-dagger", "u-wife-dagger", "u-w
 
 /* ---------------- result ---------------- */
 function finish() {
-  S.result = { type: score(S.answers), answers: { ...S.answers } }; closeBoard(); sfx("gong");
+  const sc = score(S.answers); S.result = { type: sc.type, d: sc.d, answers: { ...S.answers } }; closeBoard(); sfx("gong");
   camTo(GROVE.clone().add(V(0, 9, 6)), GROVE.clone().add(V(0, 14, -8)), false, .5);
   setTimeout(() => { S.mode = "result"; renderResult(); }, still ? 0 : 900);
 }
@@ -609,15 +643,13 @@ function renderResult() {
   const eggs = []; if (has("arrows20") && has("arrows17")) eggs.push(t(D.UI.arrows)); if (ans.q8 === "someone" && has("nosword")) eggs.push(t(D.UI.firstIn));
   const combo = `u-${ans.q1}-${ans.q2}`, endImg = { bandit: "end-vanished", wife: "end-survived", dead: "end-fled" }[ans.q6];
   const box = $("#result"); box.hidden = false;
-  box.innerHTML = `<div class="inner"><div class="portrait" id="portrait" data-k="gn/type-${R.type}"></div>
+  box.innerHTML = `<div class="inner"><div class="portrait" id="portrait" data-k="wash/type-${R.type}"></div>
     <div><div class="rtype"><b>${R.type}</b><i>${lang === "zh" ? "你的类型" : "藪の中"}</i></div><div class="rname">${T[0]}</div><p class="rdesc">${T[1]}</p>
       <div class="stat"><h4>${t(D.UI.match)}</h4>${ranked.map(([k, p]) => `<div class="mrow"><span>${nm(k)}</span><div class="b"><i data-w="${p}"></i></div><span>${p}%</span></div>`).join("")}<p class="line">${mline}</p></div>
-      <div class="stat"><h4>${t(D.UI.madeOf)}</h4><div class="vbar">${Object.entries(v).map(([k, n]) => `<i style="width:${n / total * 100}%;background:${D.SPEAKERS[k].color}"></i>`).join("")}</div>
-        <div class="leg">${Object.entries(v).map(([k, n]) => `<span><b style="background:${D.SPEAKERS[k].color}"></b>${nm(k)} ${Math.round(n / total * 100)}%</span>`).join("")}</div>
-        <p class="line" style="font-size:15px;color:var(--ink-2)">${fill(t(D.UI.partyWitness), { p: Math.round(party / pw * 100), w: Math.round(wit / pw * 100) })}</p></div>
+      <div class="stat"><h4>${lang === "zh" ? "为什么是这四个字母" : "Why these four letters"}</h4>${explain(ans, R.d).map(([L, s]) => `<div class="why"><b>${L}</b><span>${s}</span></div>`).join("")}</div>
       ${eggs.map(x => `<p class="egg">${x}</p>`).join("")}</div>
-    <div class="narr"><div><h3>${t(D.UI.yourUniverse)}</h3><p>${narrative(ans).map(([, s]) => `<span>${s}</span>`).join("")}</p><div class="note">${t(D.UI.numberNote)}</div></div>
-      <div class="pics"><div data-k="gn/${UIMG.has(combo) ? combo : "brief-objects"}"></div><div data-k="gn/${endImg || "brief-missing"}"></div></div></div>
+    <div class="narr"><div><h3>${t(D.UI.yourUniverse)}</h3><p>${narrative(ans).map(([, s]) => `<span>${s}</span>`).join("")}</p></div>
+      <div class="pics"><div data-k="wash/${UIMG.has(combo) ? combo : "brief-objects"}"></div><div data-k="wash/${endImg || "brief-missing"}"></div></div></div>
     <div class="cta"><button class="gbtn red" id="toMulti" type="button">${t(TXT.toMulti)}</button><button class="gbtn ghost" id="again" type="button">${t(TXT.again)}</button></div></div>`;
   box.scrollTop = 0;
   box.querySelectorAll("[data-k]").forEach(el => sceneFX(el.dataset.k, { feather: "soft" }).then(F => el.style.backgroundImage = `url(${F.url})`).catch(() => { }));
@@ -628,19 +660,30 @@ function renderResult() {
 }
 
 /* ---------------- multiverse ---------------- */
-let multiCards = [], multiZ = 0, multiMin = -10, multiMax = 6;
+let multiCards = [], multiZ = 0, multiMin = -10, multiMax = 6, multiInput = 0;
 function wrapLines(g, text, maxW) { const out = [], zh = lang === "zh"; let cur = ""; for (const tk of (zh ? [...text] : text.split(" "))) { const test = cur ? (zh ? cur + tk : cur + " " + tk) : tk; if (g.measureText(test).width > maxW && cur) { out.push(cur); cur = tk; } else cur = test; } if (cur) out.push(cur); return out; }
-function cardTex(u, mine, isYou) {
-  return canvasTex(1100, 760, (g, w, h) => {
-    const fam = lang === "zh" ? "Noto Serif SC" : "Cormorant Garamond", brush = lang === "zh" ? "Ma Shan Zheng" : "Cormorant Garamond";
-    g.fillStyle = isYou ? "#fbf8f0" : "#f3efe5"; g.fillRect(0, 0, w, h);
-    g.strokeStyle = isYou ? "#b3362a" : "rgba(28,26,22,.3)"; g.lineWidth = isYou ? 10 : 3; g.strokeRect(18, 18, w - 36, h - 36);
-    g.fillStyle = "#1c1a16"; g.font = `${lang === "zh" ? 400 : 700} 46px "${brush}"`; g.fillText(`${isYou ? t(TXT.yourUni) + " · " : ""}${t(D.UI.universe)} #${u.n}`, 58, 96);
-    g.font = `600 26px "${fam}"`; g.fillStyle = "#b3362a"; g.fillText(`${u.type} · ${D.TYPES[u.type][lang][0]}`, 58, 140);
-    let y = 200;
-    for (const [k, s] of narrative(u.a)) {
-      const diff = !isYou && differs(u.a, mine, k); g.font = `${diff ? 700 : 500} ${lang === "zh" ? 26 : 29}px "${fam}"`; g.fillStyle = diff ? "#b3362a" : (isYou ? "#1c1a16" : "#6f6a5f");
-      for (const ln of wrapLines(g, s, w - 116)) { if (y > h - 40) break; g.fillText(ln, 58, y); y += 38; } y += 6;
+/* a universe page: mostly picture, three short facts underneath; what differs from yours is ringed in red brush */
+function short(q, a) {
+  if (a == null) return t(D.UI.blank);
+  const o = D.QUESTIONS.find(x => x.id === q).options.find(x => x.id === a); return o ? t(o.label).split(/[：:，,]/)[0] : "";
+}
+function cardTex(u, mine, isYou, pic) {
+  return canvasTex(1200, 900, (g, w, h) => {
+    const fam = lang === "zh" ? "Noto Serif SC" : "Shippori Mincho", brush = lang === "zh" ? "Ma Shan Zheng" : "Shippori Mincho";
+    g.fillStyle = "#efe9dc"; g.fillRect(0, 0, w, h);
+    if (pic) g.drawImage(pic, 0, 0, w, Math.round(w * pic.height / pic.width));
+    const fade = g.createLinearGradient(0, 470, 0, 640); fade.addColorStop(0, "rgba(239,233,220,0)"); fade.addColorStop(1, "rgba(239,233,220,1)"); g.fillStyle = fade; g.fillRect(0, 470, w, 180); g.fillStyle = "#efe9dc"; g.fillRect(0, 640, w, h - 640);
+    if (isYou) { g.strokeStyle = "#b3362a"; g.lineWidth = 8; g.strokeRect(14, 14, w - 28, h - 28); }
+    g.fillStyle = "#1c1a16"; g.font = `${lang === "zh" ? 400 : 600} 50px "${brush}"`; g.fillText(`${isYou ? t(TXT.yourUni) + " · " : ""}${t(D.UI.universe)} #${u.n}`, 60, 690);
+    g.font = `500 24px "${fam}"`; g.fillStyle = "#b3362a"; g.fillText(`${u.type} · ${D.TYPES[u.type][lang][0]}`, 60, 732);
+    const facts = [["q1", lang === "zh" ? "凶手" : "Who"], ["q2", lang === "zh" ? "凶器" : "With"], ["q7", lang === "zh" ? "因为" : "Why"]];
+    let x = 60;
+    for (const [q, head] of facts) {
+      const val = short(q, u.a[q]), diff = !isYou && (u.a[q] ?? null) !== (mine[q] ?? null);
+      g.font = `500 20px "${fam}"`; g.fillStyle = "#6f6a5f"; g.fillText(head, x, 790);
+      g.font = `700 30px "${fam}"`; const tw = g.measureText(val).width;
+      if (diff) { g.save(); g.fillStyle = "rgba(179,54,42,.22)"; g.beginPath(); g.ellipse(x + tw / 2, 828, tw / 2 + 22, 30, -.04, 0, 6.3); g.fill(); g.strokeStyle = "rgba(179,54,42,.85)"; g.lineWidth = 4; g.beginPath(); g.ellipse(x + tw / 2, 828, tw / 2 + 24, 32, -.05, .3, 5.9); g.stroke(); g.restore(); }
+      g.fillStyle = diff ? "#9c2c22" : "#1c1a16"; g.fillText(val, x, 838); x += Math.max(220, tw + 90);
     }
   });
 }
@@ -650,11 +693,13 @@ function multiverse() {
   const ans = S.result.answers, dist = u => D.QUESTIONS.reduce((d, Q) => d + ((u.a[Q.id] ?? null) !== (ans[Q.id] ?? null) ? 1 : 0), 0);
   const others = D.SAMPLES.map((u, i) => ({ n: i + 1, type: u.type, a: u.a })).sort((a, b) => dist(a) - dist(b)), you = { n: others.length + 1, type: S.result.type, a: ans };
   [you, ...others].forEach((u, i) => {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 3.8), new THREE.MeshBasicMaterial({ map: cardTex(u, ans, i === 0), transparent: true, side: THREE.DoubleSide, fog: false }));
-    const z = -i * 2.6; mesh.position.set(Math.sin(i * 1.7) * (i ? 1.6 : 0), Math.cos(i * 1.3) * (i ? .5 : 0), z); mesh.rotation.set(0, Math.sin(i * 2.1) * (i ? .12 : 0), Math.sin(i) * (i ? .04 : 0));
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 3.9), new THREE.MeshBasicMaterial({ map: cardTex(u, ans, i === 0), transparent: true, side: THREE.DoubleSide, fog: false }));
+    const z = -i * 3.2; mesh.position.set(Math.sin(i * 1.7) * (i ? 1.2 : 0), Math.cos(i * 1.3) * (i ? .35 : 0), z); mesh.rotation.set(0, Math.sin(i * 2.1) * (i ? .08 : 0), Math.sin(i) * (i ? .03 : 0));
     mesh.userData.id = i; multiG.add(mesh); multiCards.push({ mesh, z });
+    const key = UIMG.has(`u-${u.a.q1}-${u.a.q2}`) ? `wash/u-${u.a.q1}-${u.a.q2}` : "wash/brief-objects";
+    sceneFX(key, { feather: "soft" }).then(F => { if (!mesh.parent) return; const old = mesh.material.map; mesh.material.map = cardTex(u, ans, i === 0, F.canvas); mesh.material.needsUpdate = true; old.dispose(); }).catch(() => { });
   });
-  multiMin = -(multiCards.length - 1) * 2.6 + 3.2; multiMax = 6.5; multiZ = 6.5;
+  multiMin = -(multiCards.length - 1) * 3.2 + 3.4; multiMax = 3.4; multiZ = 3.4;
   camTo(MULTI.clone().add(V(0, 0, multiZ)), MULTI.clone().add(V(0, 0, multiZ - 10)), true);
   const all = [you, ...others], count = o => all.filter(u => (u.a.q1 ?? null) === o).length, rows = [...D.QUESTIONS[0].options.map(o => [o.id, t(o.label)]), [null, t(D.UI.blank)]];
   const h = $("#multiHud"); h.hidden = false;
@@ -662,8 +707,15 @@ function multiverse() {
   setAction([{ label: t(TXT.toEnd), cls: "red", fn: epilogue }]); fadeIn();
 }
 function updMulti() {
-  if (S.mode !== "multi") return; camTo(MULTI.clone().add(V(0, 0, multiZ)), MULTI.clone().add(V(0, 0, multiZ - 10)), false, 2.2);
-  for (const c of multiCards) { const d = rig.pos.z - MULTI.z - c.z; c.mesh.material.opacity = d < .6 ? Math.max(0, d / .6) : Math.max(.08, Math.min(1, 1.2 - (d - 3) * .1)); c.mesh.scale.setScalar(hovered === c.mesh.userData.id ? 1.04 : 1); }
+  if (S.mode !== "multi") return;
+  /* when you stop scrolling, settle on the nearest page so it can be read */
+  if (performance.now() - multiInput > 380 && multiCards.length) { const near = multiCards.reduce((b, c) => Math.abs(c.z + 3.4 - multiZ) < Math.abs(b.z + 3.4 - multiZ) ? c : b); multiZ += (near.z + 3.4 - multiZ) * .12; }
+  camTo(MULTI.clone().add(V(0, 0, multiZ)), MULTI.clone().add(V(0, 0, multiZ - 10)), false, 2.6);
+  for (const c of multiCards) {
+    const d = rig.pos.z - MULTI.z - c.z;
+    c.mesh.material.opacity = d < 1.2 ? Math.max(0, (d - .4) / .8) : d < 4.4 ? 1 : Math.max(.06, .32 - (d - 4.4) * .03);
+    c.mesh.visible = c.mesh.material.opacity > .01; c.mesh.scale.setScalar(hovered === c.mesh.userData.id ? 1.03 : 1);
+  }
 }
 
 /* ---------------- epilogue ---------------- */
@@ -704,6 +756,7 @@ function loop(now) {
     const lt = L.mat.uniforms.lift; lt.value += ((hot ? 1 : 0) - lt.value) * Math.min(1, dt * 8);
     if (L.labelBase) L.label.scale.copy(L.labelBase).multiplyScalar(hot ? 1.12 : 1);
     L.group.scale.setScalar(1 + lt.value * .04);
+    const vOn = S.mode === "visit" && S.visit === id ? 1 : 0; L.veil.material.opacity += (vOn * .97 - L.veil.material.opacity) * Math.min(1, dt * 3); L.label.visible = S.mode !== "visit";
   }
   updMulti(); updCam(dt); updHover(); renderer.render(scene, camera); requestAnimationFrame(loop);
 }
@@ -715,11 +768,11 @@ async function boot() {
   dust.setAttribute("position", new THREE.BufferAttribute(dp, 3)); multiG.add(new THREE.Points(dust, new THREE.PointsMaterial({ size: .06, color: 0x1c1a16, transparent: true, opacity: .5 })));
   camTo(V(0, 4, 28), V(0, 9, -6), true); rain.visible = true;
   requestAnimationFrame(loop);
-  try { await Promise.race([Promise.all(['400 40px "Ma Shan Zheng"', '700 40px "Cormorant Garamond"', '600 40px "Noto Serif SC"', '400 40px "Yuji Syuku"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 3000))]); } catch (e) { }
+  try { await Promise.race([Promise.all(['400 40px "Ma Shan Zheng"', '700 40px "Shippori Mincho"', '600 40px "Noto Serif SC"', '400 40px "Yuji Syuku"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 3000))]); } catch (e) { }
   relabel(); fadeIn();
   ["ink/scene-woodcutter", "ink/scene-bandit", "ink/scene-wife", "ink/scene-dead", "ink/scene-priest", "ink/scene-policeman", "ink/scene-mother"].forEach(tex);
   $("#t-loading").hidden = true; const st = $("#start"); st.hidden = false;
-  st.onclick = () => { initAudio(); D.BRIEF.forEach(p => sceneFX(`gn/${p.img}`, { feather: "soft" }).catch(() => { })); if (AC.state === "suspended") AC.resume(); $("#title").classList.add("gone"); setTimeout(() => $("#title").remove(), 1200); prologue(); };
+  st.onclick = () => { initAudio(); D.BRIEF.forEach(p => sceneFX(`wash/${p.img}`, { feather: "soft" }).catch(() => { })); if (AC.state === "suspended") AC.resume(); $("#title").classList.add("gone"); setTimeout(() => $("#title").remove(), 1200); prologue(); };
 }
 window.__wv = { S, visit: id => visit(id), leave: () => leave(), truth: () => truth(), openBoard: m => openBoard(m) };
 boot();
