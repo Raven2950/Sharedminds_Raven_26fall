@@ -71,7 +71,7 @@ function inkPoints(S, { scatter, size = 1, opacity = .9, spread = 6 }) {
   const geo = new THREE.BufferGeometry(), from = new Float32Array(S.n * 3);
   for (let k = 0; k < S.n; k++) {
     const t = S.target.subarray(k * 3, k * 3 + 3);
-    if (scatter === "mist") from.set([t[0] * 1.6 + (Math.random() - .5) * spread, Math.random() * S.h * 1.4, t[2] + (Math.random() - .5) * spread], k * 3);
+    if (scatter === "mist") from.set([t[0] * 1.3 + (Math.random() - .5) * spread, t[1] * .6 + Math.random() * S.h * .7, t[2] + (Math.random() - .5) * spread], k * 3);
     else from.set([t[0] + (Math.random() - .5) * spread * .6, t[1] + (Math.random() - .5) * spread * .4 + spread * .2, t[2] - Math.random() * spread], k * 3);
   }
   geo.setAttribute("position", new THREE.BufferAttribute(S.target, 3));
@@ -93,16 +93,16 @@ function inkPoints(S, { scatter, size = 1, opacity = .9, spread = 6 }) {
         p.z += cos(time * .3 + seed * 23.) * drift;
         vec4 mv = modelViewMatrix * vec4(p, 1.);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = size * (1.4 + dark * 3.6) * (14. / -mv.z) * (1. + (1. - e) * .6);
+        gl_PointSize = size * (1.2 + dark * 3.) * (14. / -mv.z) * (1. - (1. - e) * .35);
         vDark = dark; vSeed = seed; vSettle = e;
       }`,
     fragmentShader: `
       uniform float opacity; varying float vDark; varying float vSeed; varying float vSettle;
       void main(){
         vec2 c = gl_PointCoord - .5; float r = length(c);
-        float ragged = .5 - .08 * sin(atan(c.y, c.x) * 5. + vSeed * 40.);
+        float ragged = .5 - .035 * sin(atan(c.y, c.x) * 7. + vSeed * 40.);
         float a = smoothstep(ragged, ragged * .35, r);
-        a *= (.18 + vDark * .82) * opacity * (.25 + vSettle * .75);
+        a *= (.18 + vDark * .82) * opacity * (.06 + vSettle * .94);
         if (a < .01) discard;
         gl_FragColor = vec4(mix(vec3(.11,.10,.086), vec3(.33,.31,.28), 1. - vDark), a);
       }`
@@ -114,7 +114,7 @@ let figure = null, memory = null, bamboo = [];
 const state = { prog: 0, memOn: false, memProg: 0, yaw: 0, tYaw: 0 };
 async function build() {
   const fig = await sample("img/wash/fig-wife.webp", { maxPts: 16000, w: 2.6, cut: .86, depth: .35 });
-  figure = inkPoints(fig, { scatter: "mist", size: .9, spread: 7 }); figure.position.set(-1.6, 0, 0); scene.add(figure);
+  figure = inkPoints(fig, { scatter: "mist", size: .9, spread: 3 }); figure.position.set(-1.6, 0, 0); scene.add(figure);
   for (const [k, x, z, op] of [["ink/bamboo-1", -7, -6, .55], ["ink/bamboo-2", 6, -9, .4], ["ink/bamboo-3", 1.5, -14, .28], ["ink/bamboo-1", 11, -4, .5], ["ink/bamboo-3", -12, -11, .32]]) {
     const b = await sample(`img/${k}.webp`, { maxPts: 9000, w: 7, cut: .8, depth: .3 });
     const pts = inkPoints(b, { scatter: "mist", size: .8, opacity: op, spread: 2 }); pts.position.set(x, -.2, z); pts.material.uniforms.prog.value = 1; scene.add(pts); bamboo.push(pts);
@@ -139,7 +139,7 @@ function loop(now) {
   state.yaw += (state.tYaw - state.yaw) * Math.min(1, dt * 4);
   for (const o of [figure, memory, ...bamboo]) if (o) o.material.uniforms.time.value = time;
   if (figure) figure.material.uniforms.prog.value = .06 + shown * .94;
-  if (memory) memory.material.uniforms.prog.value = state.memProg;
+  if (memory) { memory.material.uniforms.prog.value = state.memProg; memory.material.uniforms.opacity.value = .8 * Math.min(1, state.memProg * 2.5); memory.visible = state.memProg > .01; }
   const r = 9.5; camera.position.set(Math.sin(state.yaw) * r - .3, 1.7 + Math.sin(time * .4) * .03, Math.cos(state.yaw) * r);
   camera.lookAt(.3, 1.4, -1);
   renderer.render(scene, camera); requestAnimationFrame(loop);
