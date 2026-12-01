@@ -49,7 +49,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.4;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x070b09);
 scene.fog = new THREE.FogExp2(0x0b1310, 0.035);
@@ -107,8 +107,8 @@ function buildGate() {
   glow.position.set(0, 15.8, -1.2); glow.scale.set(7, 5, 1); g.add(glow);
   /* walls either side, fading into the dark */
   for (const x of [-30, 30]) add(new THREE.BoxGeometry(36, 5, 1.2), M(0x3b3e37, .95), x, 2.5, -5.5);
-  const hemi = new THREE.HemisphereLight(0x5d7a80, 0x0b100d, .9); g.add(hemi);
-  const moon = new THREE.DirectionalLight(0xa9c0e0, 1.1); moon.position.set(-18, 30, 25); moon.target.position.set(0, 0, -5); g.add(moon, moon.target);
+  const hemi = new THREE.HemisphereLight(0x7393a0, 0x141c18, 1.7); g.add(hemi);
+  const moon = new THREE.DirectionalLight(0xb4c8e8, 2.2); moon.position.set(-18, 30, 25); moon.target.position.set(0, 0, -5); g.add(moon, moon.target);
   scene.add(g); return g;
 }
 
@@ -179,7 +179,7 @@ function buildGrove() {
   const comb = new THREE.Mesh(new THREE.BoxGeometry(.55, .07, .26), new THREE.MeshStandardMaterial({ color: 0x8c3b1e, roughness: .35, metalness: .1 })); comb.position.set(1.1, .05, -3.4); comb.rotation.y = .5; g.add(comb);
 
   /* light */
-  g.add(new THREE.HemisphereLight(0x4d6b68, 0x0a110c, .75));
+  g.add(new THREE.HemisphereLight(0x557571, 0x0c130e, .95));
   const moon = new THREE.DirectionalLight(0xbcd2ff, 1.25); moon.position.set(-25, 40, 18); moon.target.position.set(0, 0, -4); g.add(moon, moon.target);
   const shaft = new THREE.SpotLight(0xd8e6ff, 120, 40, .32, .7, 1.6); shaft.position.set(-2, 26, -2); shaft.target.position.set(0, 0, -3.6); g.add(shaft, shaft.target);
 
@@ -418,7 +418,7 @@ function hideDialog() { $("#dialog").hidden = true; onNext = null; clearInterval
 let gateG, groveG, multiG;
 function prologue() {
   S.mode = "prologue"; setPlace("gate"); setHint(""); rain.visible = true; rain.position.copy(GATE); ambience("gate");
-  scene.fog.density = .03; scene.fog.color.set(0x0b1310);
+  scene.fog.density = .02; scene.fog.color.set(0x0e1714);
   camTo(V(0, 1.8, 17 - S.pro * 1.6), V(0, 7.5, -6), false, .5);
   const lines = t(D.PROLOGUE);
   say(t(TXT.gateName), "1915", lines[S.pro], `${S.pro + 1} / ${lines.length}`, () => { if (S.pro < lines.length - 1) { S.pro++; prologue(); } else toGrove(); });
