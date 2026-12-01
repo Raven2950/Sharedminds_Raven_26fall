@@ -111,7 +111,7 @@ function updRain(dt) {
 
 /* ---------------- the grove: ink layers in depth ---------------- */
 const lanterns = {}; let fallLeaves, groveMist = [];
-const LPOS = { woodcutter: [-9, 3.2], priest: [-12.5, -3], policeman: [9.8, 3.8], mother: [12.8, -2.6], bandit: [-4.6, .4], wife: [4.8, .2], dead: [.6, -3] };
+const LPOS = { woodcutter: [-8.4, 3.6], priest: [-13.5, -6], policeman: [9.4, 4], mother: [14, -6.5], bandit: [-4.6, .4], wife: [4.8, .2], dead: [.6, -3] };
 function lanternTex(grey) {
   return canvasTex(160, 260, (g, w, h) => {
     const cx = w / 2, cy = 92;
@@ -132,7 +132,7 @@ function buildGrove() {
   const g = new THREE.Group(); g.position.copy(GROVE);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshBasicMaterial({ color: 0xd9d1be })); ground.rotation.x = -Math.PI / 2; g.add(ground);
   const leavesTex = tex("ink/leaves"); leavesTex.wrapS = leavesTex.wrapT = THREE.RepeatWrapping;
-  const litter = new THREE.Mesh(new THREE.PlaneGeometry(70, 40), inkMat(leavesTex, { keep: 0, opacity: .45, dropRed: 1, rep: 2 })); litter.rotation.x = -Math.PI / 2; litter.position.set(0, .02, -2); g.add(litter);
+  const litter = new THREE.Mesh(new THREE.PlaneGeometry(48, 27), inkMat(leavesTex, { keep: 0, opacity: .35, dropRed: 1, rep: 1 })); litter.rotation.x = -Math.PI / 2; litter.position.set(0, .02, -2); g.add(litter);
   const far = new THREE.Mesh(new THREE.PlaneGeometry(190, 81), inkMat(tex("ink/grove-far"), { keep: 0, opacity: .7, fog: false, dropRed: 1 })); far.position.set(0, 26, -80); g.add(far);
   const kinds = ["ink/bamboo-1", "ink/bamboo-2", "ink/bamboo-3"].map(k => tex(k));
   const plane = new THREE.PlaneGeometry(9, 16);
