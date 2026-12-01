@@ -74,7 +74,8 @@
     const from = g.getBoundingClientRect(), to = $("#slips").getBoundingClientRect(), f = el("div", "fly", g.textContent);
     document.body.append(f); f.style.left = from.left + "px"; f.style.top = from.top + "px";
     const a = f.animate([{ transform: "translate(0,0) scale(1.2)" }, { transform: `translate(${to.left + 12 - from.left}px,${to.top + 4 - from.top}px) scale(.9)` }], { duration: still ? 1 : 650, easing: "cubic-bezier(.4,0,.2,1)" });
-    a.onfinish = () => { f.remove(); S.fresh = id; drawPocket(); };
+    const done = () => { if (!f.isConnected) return; f.remove(); S.fresh = id; drawPocket(); };
+    a.onfinish = done; setTimeout(done, still ? 0 : 750); /* timer in case the animation is paused */
   }
   function drawPocket() {
     const box = $("#slips"); box.innerHTML = "";
@@ -123,8 +124,8 @@
     const r = btn.getBoundingClientRect(), z = el("div", "zoom", btn.textContent);
     z.style.left = r.left + "px"; z.style.top = r.top + "px"; z.style.fontSize = getComputedStyle(btn).fontSize; document.body.append(z);
     layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: still ? 1 : 350, fill: "forwards" });
-    if (!still) z.animate([{ transform: "translate(0,0) scale(1)", opacity: 1, filter: "blur(0)" }, { transform: `translate(${innerWidth / 2 - r.left - r.width / 2}px,${innerHeight / 2 - r.top - r.height / 2}px) scale(10)`, opacity: 0, filter: "blur(8px)" }], { duration: 850, easing: "cubic-bezier(.5,0,.2,1)" }).onfinish = () => z.remove();
-    else z.remove();
+    if (!still) z.animate([{ transform: "translate(0,0) scale(1)", opacity: 1, filter: "blur(0)" }, { transform: `translate(${innerWidth / 2 - r.left - r.width / 2}px,${innerHeight / 2 - r.top - r.height / 2}px) scale(10)`, opacity: 0, filter: "blur(8px)" }], { duration: 850, easing: "cubic-bezier(.5,0,.2,1)" });
+    setTimeout(() => z.remove(), still ? 0 : 900);
     setTimeout(() => { S.scene = id; S.line = 0; scene(); layer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: still ? 1 : 500, fill: "forwards" }); }, still ? 0 : 480);
   }
 
