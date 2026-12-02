@@ -319,7 +319,7 @@ function buildGrove() {
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false })); label.position.y = h + .45; L.add(label);
     fig.userData.id = label.userData.id = id; g.add(L);
     lanterns[id] = { group: L, sprite: fig, mat, label, veil, party, h, phase: Math.random() * 6, reveal: 0 };
-    inkCloud(figKey(id), { maxPts: party ? 15000 : 12000, height: h, depth: .35, size: .9, spread: 3 }).then(P => {
+    inkCloud(figKey(id), { maxPts: party ? 15000 : 12000, height: h, depth: .35, size: .9, spread: 2 }).then(P => {
       L.add(P); lanterns[id].cloud = P; fig.scale.set(P.userData.w * .8, h, 1);
     }).catch(() => { });
   }
@@ -530,7 +530,7 @@ function renderBoard() {
   /* portraits on the board: a sparse scatter of dots, filled in as you hear that person */
   b.querySelectorAll(".pic[data-fig]").forEach(p => {
     const k = boardFig(p.dataset.fig);
-    Promise.all([dotURL(k, 240, 320, { fit: "contain", frac: .22, alpha: .55 }), dotURL(k, 240, 320, { fit: "contain" })]).then(([s, f]) => { p.querySelector(".s").src = s; p.querySelector(".f").src = f; setTimeout(layoutBoard, 0); }).catch(() => { });
+    Promise.all([dotURL(k, 240, 320, { fit: "contain", frac: .1, alpha: .4 }), dotURL(k, 240, 320, { fit: "contain" })]).then(([s, f]) => { p.querySelector(".s").src = s; p.querySelector(".f").src = f; setTimeout(layoutBoard, 0); }).catch(() => { });
   });
   const contraIds = new Set(D.CONTRA.flatMap(c => { const got = c.ids.filter(has); return got.length >= 2 ? got : []; }));
   S.pocket.forEach((id, i) => {
@@ -653,9 +653,9 @@ function leave() { hideDialog(); hub(); }
 function showMemory(key) {
   const id = S.visit, L = lanterns[id]; if (!L || L.mem || L.memLoading) return; L.memLoading = true;
   /* fit it into the right part of whatever the window shows (narrow windows see less) */
-  const halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 4.9 * camera.aspect, w = Math.min(4.6, halfW * 1.05);
+  const halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 4.9 * camera.aspect, w = Math.min(4.6, halfW * .88);
   inkCloud(key, { maxPts: 30000, w, depth: .6, size: .7, opacity: .8, spread: 5, cut: .84 }).then(P => {
-    P.position.set(1.9 + Math.max(1.6, halfW * .5), L.h * .55 - P.userData.h / 2, -.5); P.visible = false; L.group.add(P); L.mem = P; L.memProg = 0;
+    P.position.set(1.9 + w / 2 + halfW * .04, L.h * .55 - P.userData.h / 2, -.5); P.visible = false; L.group.add(P); L.mem = P; L.memProg = 0;
   }).catch(() => { L.memLoading = false; });
 }
 function hideMemory() { }
@@ -862,5 +862,5 @@ async function boot() {
   $("#t-loading").hidden = true; const st = $("#start"); st.hidden = false;
   st.onclick = () => { initAudio(); D.BRIEF.forEach(p => dotSource(`wash/${p.img}`).catch(() => { })); if (AC.state === "suspended") AC.resume(); $("#title").classList.add("gone"); setTimeout(() => $("#title").remove(), 1200); prologue(); };
 }
-window.__wv = { S, lanterns, camera, hub: () => hub(), toGrove: () => toGrove(), visit: id => visit(id), leave: () => leave(), truth: () => truth(), openBoard: m => openBoard(m) };
+window.__wv = { S, lanterns, camera, hub: () => hub(), toGrove: () => toGrove(), brief: n => { S.mode = "brief"; S.brief = n; renderBrief(); }, finish: () => finish(), multiverse: () => multiverse(), visit: id => visit(id), leave: () => leave(), truth: () => truth(), openBoard: m => openBoard(m) };
 boot();
