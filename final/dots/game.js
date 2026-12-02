@@ -184,7 +184,7 @@ async function inkCloud(key, { maxPts, w, height, depth = .3, size = .9, opacity
     transparent: true, depthWrite: false,
     uniforms: { prog: { value: 0 }, time: { value: 0 }, size: { value: size * renderer.getPixelRatio() }, opacity: { value: opacity }, lift: { value: 0 } },
     vertexShader: `attribute vec3 from; attribute float dark; attribute float seed; uniform float prog, time, size, lift; varying float vDark; varying float vSeed; varying float vSettle; varying float vNear;
-      void main(){ float local = clamp(prog * 1.35 - seed * .35, 0., 1.); float e = local * local * (3. - 2. * local);
+      void main(){ float local = clamp((prog * 1.2 - seed) / .2, 0., 1.); float e = local * local * (3. - 2. * local);
         vec3 p = mix(from, position, e); float drift = (1. - e) * .9 + .03;
         p.x += sin(time * .35 + seed * 31. + p.y * .7) * drift; p.y += sin(time * .27 + seed * 17.) * drift * .6; p.z += cos(time * .3 + seed * 23.) * drift;
         vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
@@ -195,7 +195,7 @@ async function inkCloud(key, { maxPts, w, height, depth = .3, size = .9, opacity
         float a = smoothstep(rg, rg * .35, r) * (.18 + vDark * .82) * opacity * (.06 + vSettle * .94) * vNear; if (a < .01) discard;
         gl_FragColor = vec4(mix(vec3(.11,.10,.086), vec3(.33,.31,.28), 1. - vDark), a); }`
   });
-  const pts = new THREE.Points(geo, mat); pts.userData.h = h; pts.userData.w = w; return pts;
+  const pts = new THREE.Points(geo, mat); pts.renderOrder = 6; pts.frustumCulled = false; pts.userData.h = h; pts.userData.w = w; return pts;
 }
 /* 2D: the same dots drawn on a canvas, for the briefing, the case board, the result and the multiverse */
 function drawDots(g, src, W, H, { frac = 1, t = 1, fit = "cover", alpha = 1 } = {}) {
@@ -315,7 +315,7 @@ function buildGrove() {
     const h = party ? 3.0 : 2.5, mat = { uniforms: { reveal: { value: 0 }, lift: { value: 0 } } };
     const fig = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false })); fig.scale.set(h * .75, h, 1); fig.position.y = h / 2; L.add(fig);
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .02; L.add(shadow);
-    const veil = new THREE.Mesh(new THREE.PlaneGeometry(16, 11), new THREE.MeshBasicMaterial({ map: softTex, color: 0xe9e3d5, transparent: true, opacity: 0, depthWrite: false, fog: false })); veil.position.set(0, h * .55, -1.2); veil.renderOrder = -1; L.add(veil);
+    const veil = new THREE.Mesh(new THREE.PlaneGeometry(16, 11), new THREE.MeshBasicMaterial({ map: softTex, color: 0xe9e3d5, transparent: true, opacity: 0, depthWrite: false, fog: false })); veil.position.set(0, h * .55, -1.2); veil.renderOrder = 4; L.add(veil);
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false })); label.position.y = h + .45; L.add(label);
     fig.userData.id = label.userData.id = id; g.add(L);
     lanterns[id] = { group: L, sprite: fig, mat, label, veil, party, h, phase: Math.random() * 6, reveal: 0 };
@@ -652,8 +652,10 @@ function leave() { hideDialog(); hub(); }
    gather while they talk, and scatter again when you leave (the loop drives it) */
 function showMemory(key) {
   const id = S.visit, L = lanterns[id]; if (!L || L.mem || L.memLoading) return; L.memLoading = true;
-  inkCloud(key, { maxPts: 30000, w: 4.6, depth: .6, size: .7, opacity: .8, spread: 5, cut: .84 }).then(P => {
-    P.position.set(4.3, L.h * .5 - P.userData.h / 2, -1); P.visible = false; L.group.add(P); L.mem = P; L.memProg = 0;
+  /* fit it into the right part of whatever the window shows (narrow windows see less) */
+  const halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 4.9 * camera.aspect, w = Math.min(4.6, halfW * 1.05);
+  inkCloud(key, { maxPts: 30000, w, depth: .6, size: .7, opacity: .8, spread: 5, cut: .84 }).then(P => {
+    P.position.set(1.9 + Math.max(1.6, halfW * .5), L.h * .55 - P.userData.h / 2, -.5); P.visible = false; L.group.add(P); L.mem = P; L.memProg = 0;
   }).catch(() => { L.memLoading = false; });
 }
 function hideMemory() { }
@@ -837,7 +839,7 @@ function loop(now) {
     if (L.labelBase) L.label.scale.copy(L.labelBase).multiplyScalar(hot ? 1.12 : 1);
     L.group.scale.setScalar(1 + lt.value * .04);
     const vOn = S.mode === "visit" && S.visit === id ? 1 : 0; L.veil.material.opacity += (vOn * .97 - L.veil.material.opacity) * Math.min(1, dt * 3); L.label.visible = S.mode !== "visit";
-    if (L.cloud) { const u = L.cloud.material.uniforms; u.prog.value = still ? .2 + L.reveal * .8 : .14 + L.reveal * .86; u.time.value = clock + L.phase; u.lift.value = lt.value; }
+    if (L.cloud) { const u = L.cloud.material.uniforms; u.prog.value = .2 + L.reveal * .8; u.time.value = clock + L.phase; u.lift.value = lt.value; }
     if (L.mem) {
       /* gathers over ~2.5 s once the camera arrives; scatters faster on leaving */
       L.memProg += ((vOn ? 1 : 0) - L.memProg) * Math.min(1, dt * (vOn ? .7 : 2.2)); if (still) L.memProg = vOn;
