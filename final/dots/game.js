@@ -183,16 +183,16 @@ async function inkCloud(key, { maxPts, w, height, depth = .3, size = .9, opacity
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
     uniforms: { prog: { value: 0 }, time: { value: 0 }, size: { value: size * renderer.getPixelRatio() }, opacity: { value: opacity }, lift: { value: 0 } },
-    vertexShader: `attribute vec3 from; attribute float dark; attribute float seed; uniform float prog, time, size, lift; varying float vDark; varying float vSeed; varying float vSettle;
+    vertexShader: `attribute vec3 from; attribute float dark; attribute float seed; uniform float prog, time, size, lift; varying float vDark; varying float vSeed; varying float vSettle; varying float vNear;
       void main(){ float local = clamp(prog * 1.35 - seed * .35, 0., 1.); float e = local * local * (3. - 2. * local);
         vec3 p = mix(from, position, e); float drift = (1. - e) * .9 + .03;
         p.x += sin(time * .35 + seed * 31. + p.y * .7) * drift; p.y += sin(time * .27 + seed * 17.) * drift * .6; p.z += cos(time * .3 + seed * 23.) * drift;
         vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
-        gl_PointSize = size * (1.2 + dark * 3.) * (14. / -mv.z) * (1. - (1. - e) * .35) * (1. + lift * .15);
-        vDark = dark; vSeed = seed; vSettle = e; }`,
-    fragmentShader: `uniform float opacity; varying float vDark; varying float vSeed; varying float vSettle;
+        gl_PointSize = min(size * 9., size * (1.2 + dark * 3.) * (14. / -mv.z) * (1. - (1. - e) * .35) * (1. + lift * .15));
+        vDark = dark; vSeed = seed; vSettle = e; vNear = smoothstep(1.2, 3.2, -mv.z); }`,
+    fragmentShader: `uniform float opacity; varying float vDark; varying float vSeed; varying float vSettle; varying float vNear;
       void main(){ vec2 c = gl_PointCoord - .5; float r = length(c); float rg = .5 - .035 * sin(atan(c.y, c.x) * 7. + vSeed * 40.);
-        float a = smoothstep(rg, rg * .35, r) * (.18 + vDark * .82) * opacity * (.06 + vSettle * .94); if (a < .01) discard;
+        float a = smoothstep(rg, rg * .35, r) * (.18 + vDark * .82) * opacity * (.06 + vSettle * .94) * vNear; if (a < .01) discard;
         gl_FragColor = vec4(mix(vec3(.11,.10,.086), vec3(.33,.31,.28), 1. - vDark), a); }`
   });
   const pts = new THREE.Points(geo, mat); pts.userData.h = h; pts.userData.w = w; return pts;
@@ -860,5 +860,5 @@ async function boot() {
   $("#t-loading").hidden = true; const st = $("#start"); st.hidden = false;
   st.onclick = () => { initAudio(); D.BRIEF.forEach(p => dotSource(`wash/${p.img}`).catch(() => { })); if (AC.state === "suspended") AC.resume(); $("#title").classList.add("gone"); setTimeout(() => $("#title").remove(), 1200); prologue(); };
 }
-window.__wv = { S, visit: id => visit(id), leave: () => leave(), truth: () => truth(), openBoard: m => openBoard(m) };
+window.__wv = { S, lanterns, camera, hub: () => hub(), toGrove: () => toGrove(), visit: id => visit(id), leave: () => leave(), truth: () => truth(), openBoard: m => openBoard(m) };
 boot();
