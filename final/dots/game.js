@@ -654,7 +654,7 @@ function showMemory(key) {
   const id = S.visit, L = lanterns[id]; if (!L || L.mem || L.memLoading) return; L.memLoading = true;
   /* fit it into the right part of whatever the window shows (narrow windows see less) */
   const halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 4.9 * camera.aspect, w = Math.min(4.6, halfW * .88);
-  inkCloud(key, { maxPts: 30000, w, depth: .6, size: .7, opacity: .8, spread: 5, cut: .84 }).then(P => {
+  inkCloud(key, { maxPts: 26000, w, depth: .6, size: .5, opacity: .7, spread: 5, cut: .84 }).then(P => {
     P.position.set(1.9 + w / 2 + halfW * .04, L.h * .55 - P.userData.h / 2, -.5); P.visible = false; L.group.add(P); L.mem = P; L.memProg = 0;
   }).catch(() => { L.memLoading = false; });
 }
@@ -843,7 +843,7 @@ function loop(now) {
     if (L.mem) {
       /* gathers over ~2.5 s once the camera arrives; scatters faster on leaving */
       L.memProg += ((vOn ? 1 : 0) - L.memProg) * Math.min(1, dt * (vOn ? .7 : 2.2)); if (still) L.memProg = vOn;
-      const u = L.mem.material.uniforms; u.prog.value = L.memProg; u.time.value = clock; u.opacity.value = .8 * Math.min(1, L.memProg * 2.5); L.mem.visible = L.memProg > .01;
+      const u = L.mem.material.uniforms; u.prog.value = L.memProg; u.time.value = clock; u.opacity.value = .7 * Math.min(1, L.memProg * 2.5); L.mem.visible = L.memProg > .01;
     }
   }
   updMulti(); updCam(dt); updHover(); renderer.render(scene, camera); requestAnimationFrame(loop);
